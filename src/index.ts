@@ -1,5 +1,5 @@
 import express, { type Request, type Response } from "express";
-import routes from './routes/_index.route.js';
+import router from "./routes/_index.routes.js";
 
 const PORT = 8080;
 const app = express();
@@ -10,7 +10,7 @@ app.get("/", (_req: Request, res: Response) => {
   res.send("Pilah API is running!");
 });
 
-app.use("/api", routes)
+app.use("/api", router)
 
 app.listen(PORT, () => {
   console.log(`Running on: http://localhost:${PORT}`);
