@@ -1,0 +1,2 @@
+DROP TABLE IF EXISTS products;
+DROP SEQUENCE IF EXISTS product_code_seq;
