@@ -18,7 +18,10 @@ export function authMiddleware(
   try {
     const payload = verifyToken(token);
 
-    req.user = { id: payload.userId };
+    req.user = {
+      id: payload.userId,
+      role: payload.role,
+    };
 
     return next();
   } catch {
