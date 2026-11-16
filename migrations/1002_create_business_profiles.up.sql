@@ -1,4 +1,4 @@
--- business - UMKM dan Pemasok
+
 CREATE TABLE business_profiles (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
 
@@ -6,28 +6,28 @@ CREATE TABLE business_profiles (
         REFERENCES users(id) ON DELETE CASCADE,
 
     -- Informasi usaha
-    business_name VARCHAR(150) NOT NULL,
-    business_description TEXT,
-    business_type VARCHAR(100),
-    business_category VARCHAR(100),
+    business_name VARCHAR(100) NOT NULL,
+    business_description VARCHAR(500),
+    business_type VARCHAR(50),
+    business_category VARCHAR(50),
     established_date DATE,
 
     -- Informasi kontak
-    business_email VARCHAR(255),
-    business_phone VARCHAR(20),
-    website_url TEXT,
+    business_email VARCHAR(100),
+    business_phone VARCHAR(15),
+    website_url VARCHAR(255),
 
     -- Foto dan identitas usaha
-    business_logo_url TEXT,
-    business_image_url TEXT,
+    business_logo_url VARCHAR(255),
+    business_image_url VARCHAR(255),
 
     -- Alamat usaha
-    business_address TEXT NOT NULL,
-    village VARCHAR(100),
-    district VARCHAR(100),
-    city VARCHAR(100) NOT NULL DEFAULT 'Depok',
-    province VARCHAR(100) NOT NULL DEFAULT 'Jawa Barat',
-    postal_code VARCHAR(10),
+    business_address VARCHAR(255) NOT NULL,
+    village VARCHAR(50),
+    district VARCHAR(50),
+    city VARCHAR(50) NOT NULL DEFAULT 'Depok',
+    province VARCHAR(50) NOT NULL DEFAULT 'Jawa Barat',
+    postal_code VARCHAR(5),
 
     -- Status profil
     is_verified BOOLEAN NOT NULL DEFAULT FALSE,
@@ -39,9 +39,10 @@ CREATE TABLE business_profiles (
 );
 
 -- Index profil usaha
-CREATE INDEX idx_business_profiles_district ON business_profiles(district);
+CREATE INDEX idx_business_profiles_district
+    ON business_profiles(district);
 
--- Tabel profil usaha
+-- Trigger updated_at
 CREATE TRIGGER trg_business_profiles_updated_at
 BEFORE UPDATE ON business_profiles
 FOR EACH ROW

@@ -1,2 +1,2 @@
 DROP TABLE IF EXISTS products;
-DROP SEQUENCE IF EXISTS product_code_seq;
+DROP SEQUENCE IF EXISTS public.product_code_seq;
