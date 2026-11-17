@@ -1,1 +1,1 @@
-export type UserRole = "customer" | "operator";
+export type UserRole = "umkm" | "supplier";

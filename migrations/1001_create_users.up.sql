@@ -1,33 +1,35 @@
--- users - UMKM dan Pemasok
+-- users - Semua pengguna
 CREATE TABLE users (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
 
+    -- Informasi pribadi
     name VARCHAR(150) NOT NULL,
     email VARCHAR(255) NOT NULL UNIQUE,
     password_hash VARCHAR(255) NOT NULL,
     phone VARCHAR(20),
+    birth_date DATE,
 
     -- Role pengguna
     role VARCHAR(20) NOT NULL
         CHECK (role IN ('owner', 'supplier')),
 
-    -- Status akun
-    is_active BOOLEAN NOT NULL DEFAULT TRUE,
-    email_verified_at TIMESTAMPTZ,
+    -- Informasi alamat
+    address TEXT,
+    village VARCHAR(100),
+    district VARCHAR(100),
+    city VARCHAR(100) DEFAULT 'Depok',
+    province VARCHAR(100) DEFAULT 'Jawa Barat',
+    postal_code VARCHAR(10),
 
-    -- Informasi login
-    last_login_at TIMESTAMPTZ,
-    password_changed_at TIMESTAMPTZ,
+    is_active BOOLEAN NOT NULL DEFAULT TRUE,
 
     -- Waktu pencatatan
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
--- Index pengguna
 CREATE INDEX idx_users_role ON users(role);
 
--- Tabel pengguna
 CREATE TRIGGER trg_users_updated_at
 BEFORE UPDATE ON users
 FOR EACH ROW

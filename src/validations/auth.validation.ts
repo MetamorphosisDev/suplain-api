@@ -6,7 +6,7 @@ export const loginSchema = z.object({
 });
 
 export const registerSchema = z.object({
-  username: z
+  name: z
     .string()
     .min(3, "Username minimal 3 karakter")
     .max(18, "Username maksimal 18 karakter"),
@@ -19,14 +19,12 @@ export const registerSchema = z.object({
     .string()
     .min(8, "Password minimal 8 karakter"),
 
-  gender: z
-    .enum(["pria", "wanita", "rahasia"])
-    .default("rahasia"),
-
   phone_number: z
     .string()
     .regex(/^[0-9]{10,15}$/, "Nomor telepon tidak valid")
     .optional(),
+
+  role: z.enum(["owner", "supplier"]),
 });
 
 export type LoginInput = z.infer<typeof loginSchema>;

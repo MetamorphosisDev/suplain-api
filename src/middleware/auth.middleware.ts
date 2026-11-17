@@ -1,6 +1,6 @@
 
 import type { NextFunction, Request, Response } from "express";
-import { verifyToken } from "../services/auth.service.js";
+import { verifyAccessToken } from "../utils/jwt.js";
 import { sendError } from "../utils/response.js";
 
 export function authMiddleware(
@@ -16,7 +16,7 @@ export function authMiddleware(
   const token = authHeader.slice("Bearer ".length).trim();
 
   try {
-    const payload = verifyToken(token);
+    const payload = verifyAccessToken(token);
 
     req.user = {
       id: payload.userId,

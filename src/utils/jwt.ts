@@ -1,21 +1,20 @@
+
 import jwt from "jsonwebtoken";
 import { env } from "../config/env.js";
+import type { UserRole } from "../types/role.types.js";
 
 export interface JwtPayload {
   userId: string;
-  role: "customer" | "operator";
+  email: string;
+  role: UserRole;
 }
 
-export const generateAccessToken = (
-  payload: JwtPayload
-): string => {
+export function generateAccessToken(payload: JwtPayload) {
   return jwt.sign(payload, env.JWT_SECRET, {
-    expiresIn: (env.JWT_ACCESS_TOKEN_TTL || "7d") as jwt.SignOptions["expiresIn"] & {},
+    expiresIn: (env.JWT_ACCESS_TOKEN_TTL || "15m") as jwt.SignOptions['expiresIn'] & {},
   });
-};
+}
 
-export const verifyAccessToken = (
-  token: string
-): JwtPayload => {
-  return jwt.verify(token, env.JWT_SECRET) as JwtPayload
+export function verifyAccessToken(token: string) {
+  return jwt.verify(token, env.JWT_SECRET) as JwtPayload;
 }

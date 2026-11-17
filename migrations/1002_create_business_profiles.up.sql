@@ -1,27 +1,25 @@
--- business - UMKM dan Pemasok
+-- business_profiles - UMKM dan Pemasok
 CREATE TABLE business_profiles (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
 
     user_id UUID NOT NULL UNIQUE
         REFERENCES users(id) ON DELETE CASCADE,
 
-    -- Informasi usaha
     business_name VARCHAR(150) NOT NULL,
     business_description TEXT,
-    business_type VARCHAR(100),
     business_category VARCHAR(100),
     established_date DATE,
 
-    -- Informasi kontak
     business_email VARCHAR(255),
     business_phone VARCHAR(20),
+    alternative_phone VARCHAR(20),
+    socialmedia_url TEXT,
     website_url TEXT,
 
-    -- Foto dan identitas usaha
     business_logo_url TEXT,
     business_image_url TEXT,
 
-    -- Alamat usaha
+    -- Alamat
     business_address TEXT NOT NULL,
     village VARCHAR(100),
     district VARCHAR(100),
@@ -29,19 +27,32 @@ CREATE TABLE business_profiles (
     province VARCHAR(100) NOT NULL DEFAULT 'Jawa Barat',
     postal_code VARCHAR(10),
 
-    -- Status profil
-    is_verified BOOLEAN NOT NULL DEFAULT FALSE,
+    -- Informasi operasional
+    operating_days VARCHAR(100),
+    opening_time TIME,
+    closing_time TIME,
+
     is_active BOOLEAN NOT NULL DEFAULT TRUE,
 
-    -- Waktu pencatatan
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+
 );
 
--- Index profil usaha
-CREATE INDEX idx_business_profiles_district ON business_profiles(district);
+-- Index
+CREATE INDEX idx_business_profiles_district
+    ON business_profiles(district);
 
--- Tabel profil usaha
+CREATE INDEX idx_business_profiles_category
+    ON business_profiles(business_category);
+
+CREATE INDEX idx_business_profiles_active
+    ON business_profiles(is_active);
+
+CREATE INDEX idx_business_profiles_verified
+    ON business_profiles(is_verified);
+
+-- Trigger updated_at
 CREATE TRIGGER trg_business_profiles_updated_at
 BEFORE UPDATE ON business_profiles
 FOR EACH ROW
