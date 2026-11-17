@@ -30,7 +30,8 @@ CREATE TABLE users (
 
 CREATE INDEX idx_users_role ON users(role);
 
-CREATE INDEX idx_users_district ON users(district);
+CREATE INDEX idx_users_district
+    ON users(district);
 
 CREATE TRIGGER trg_users_updated_at
 BEFORE UPDATE ON users
