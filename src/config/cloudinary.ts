@@ -1,4 +1,3 @@
-
 import { v2 as cloudinary } from "cloudinary";
 import { env } from "./env.js";
 
@@ -8,4 +7,4 @@ cloudinary.config({
   api_secret: env.CLOUDINARY_API_SECRET,
 });
 
-export { cloudinary };
+export default cloudinary;
