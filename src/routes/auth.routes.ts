@@ -3,7 +3,7 @@ import { Router } from "express";
 import { register, login } from "../controllers/auth.controller.js";
 import { authMiddleware } from "../middleware/auth.middleware.js";
 import { sendSucces } from "../utils/response.js";
-import { rateLimitAcces } from "../middleware/settings/rate-limit.js";
+import { rateLimitAcces } from "../middleware/settings/rate-limit.middleware.js";
 
 const router = Router();
 
