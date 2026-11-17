@@ -26,12 +26,9 @@ CREATE TABLE products (
     minimum_order_quantity NUMERIC(12,3) NOT NULL DEFAULT 1
         CHECK (minimum_order_quantity > 0),
 
-    -- Foto dan status produk
     image_url TEXT,
-    is_available BOOLEAN NOT NULL DEFAULT TRUE,
     is_active BOOLEAN NOT NULL DEFAULT TRUE,
 
-    -- Waktu pencatatan
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
 
