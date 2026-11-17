@@ -1,9 +1,11 @@
-CREATE SEQUENCE product_code_seq START 1;
+CREATE SEQUENCE IF NOT EXISTS public.product_code_seq
+    START WITH 1
+    INCREMENT BY 1;
 
 -- Pemasok
 CREATE TABLE products (
     code VARCHAR(20) PRIMARY KEY DEFAULT
-        ('PR-' || LPAD(NEXTVAL('product_code_seq')::TEXT, 6, '0')),
+        ('PR-' || LPAD(NEXTVAL('public.product_code_seq')::TEXT, 6, '0')),
 
     supplier_id UUID NOT NULL
         REFERENCES users(id) ON DELETE RESTRICT,

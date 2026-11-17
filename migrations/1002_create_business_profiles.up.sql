@@ -1,4 +1,3 @@
--- business_profiles - UMKM dan Pemasok
 CREATE TABLE business_profiles (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
 
@@ -39,6 +38,7 @@ CREATE TABLE business_profiles (
 
 );
 
+<<<<<<< HEAD
 -- Index
 CREATE INDEX idx_business_profiles_district
     ON business_profiles(district);
@@ -52,6 +52,12 @@ CREATE INDEX idx_business_profiles_active
 CREATE INDEX idx_business_profiles_verified
     ON business_profiles(is_verified);
 
+=======
+-- Index profil usaha
+CREATE INDEX idx_business_profiles_district
+    ON business_profiles(district);
+
+>>>>>>> 13fce418e0a88a2517947ca936811312cc6877e0
 -- Trigger updated_at
 CREATE TRIGGER trg_business_profiles_updated_at
 BEFORE UPDATE ON business_profiles

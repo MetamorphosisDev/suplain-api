@@ -2,6 +2,7 @@
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import type { PoolClient } from "pg";
 import { pool } from "../src/config/db.js";
 
 const __filename = fileURLToPath(import.meta.url);
@@ -17,119 +18,62 @@ interface Migration {
   file: string;
 }
 
+
 async function getMigrationFiles(): Promise<Migration[]> {
   const files = await readdir(MIGRATIONS_DIR);
 
   return files
     .filter((file) => file.endsWith(".up.sql"))
-    .sort()
+    .sort((a, b) => {
+      const versionA = Number(a.match(/^\d+/)?.[0] ?? 0);
+      const versionB = Number(b.match(/^\d+/)?.[0] ?? 0);
+
+      return versionA - versionB || a.localeCompare(b);
+    })
     .map((file) => ({
       name: file.replace(/\.up\.sql$/, ""),
       file,
     }));
 }
 
-async function ensureMigrationTable(): Promise<void> {
-  await pool.query(`
-    CREATE TABLE IF NOT EXISTS schema_migrations (
-      name TEXT PRIMARY KEY,
-      executed_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-    )
+
+async function ensureMigrationTable(
+  client: PoolClient
+): Promise<void> {
+  await client.query(`
+    CREATE TABLE IF NOT EXISTS public.schema_migrations(
+  name TEXT PRIMARY KEY,
+  executed_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+)
   `);
 }
 
-async function migrateUp(): Promise<void> {
-  const client = await pool.connect();
+async function migrateUp(client: PoolClient): Promise<void> {
+  const migrations = await getMigrationFiles();
 
-  try {
-    const migrations = await getMigrationFiles();
-
-    for (const migration of migrations) {
-      const exists = await client.query(
-        `SELECT 1
-         FROM schema_migrations
-         WHERE name = $1`,
-        [migration.name]
-      );
-
-      if (exists.rowCount) {
-        console.log(`Skipped: ${migration.name}`);
-        continue;
-      }
-
-      const filePath = path.join(
-        MIGRATIONS_DIR,
-        migration.file
-      );
-
-      const sql = await readFile(filePath, "utf8");
-
-      await client.query("BEGIN");
-
-      try {
-        await client.query(sql);
-
-        await client.query(
-          `INSERT INTO schema_migrations (name)
-           VALUES ($1)`,
-          [migration.name]
-        );
-
-        await client.query("COMMIT");
-
-        console.log(`Migrated: ${migration.name}`);
-      } catch (error) {
-        await client.query("ROLLBACK");
-        throw error;
-      }
-    }
-
-    console.log("Migration up completed.");
-  } finally {
-    client.release();
-  }
-}
-
-async function migrateDown(): Promise<void> {
-  const client = await pool.connect();
-
-  try {
-    const result = await client.query<{ name: string }>(
-      `SELECT name
-       FROM schema_migrations
-       ORDER BY executed_at DESC, name DESC
-       LIMIT 1`
+  for (const migration of migrations) {
+    const exists = await client.query(
+      `
+        SELECT 1
+        FROM public.schema_migrations
+        WHERE name = $1
+  `,
+      [migration.name]
     );
 
-    if (!result.rowCount) {
-      console.log("No migration to rollback.");
-      return;
+    if (exists.rowCount) {
+      console.log(`[SKIPPED] ${migration.name} `);
+      continue;
     }
 
-    const migration = result.rows[0];
-    if (!migration) {
-      console.log("No migration to rollback.");
-      return;
-    }
-    const name = migration.name;
-    const file = `${name}.down.sql`;
-    const filePath = path.join(MIGRATIONS_DIR, file);
+    const filePath = path.join(
+      MIGRATIONS_DIR,
+      migration.file
+    );
 
-    let sql: string;
+    const sql = await readFile(filePath, "utf8");
 
-    try {
-      sql = await readFile(filePath, "utf8");
-    } catch (error) {
-      if (
-        (error as NodeJS.ErrnoException).code === "ENOENT"
-      ) {
-        throw new Error(
-          `File rollback tidak ditemukan: ${file}`
-        );
-      }
-
-      throw error;
-    }
+    console.log(`[MIGRATION] Executing: ${migration.name} `);
 
     await client.query("BEGIN");
 
@@ -137,22 +81,84 @@ async function migrateDown(): Promise<void> {
       await client.query(sql);
 
       await client.query(
-        `DELETE FROM schema_migrations
-         WHERE name = $1`,
-        [name]
+        `
+          INSERT INTO public.schema_migrations(name)
+VALUES($1)
+  `,
+        [migration.name]
       );
 
       await client.query("COMMIT");
 
-      console.log(`Rolled back: ${name}`);
+      console.log(`[SUCCESS] Migrated: ${migration.name} `);
     } catch (error) {
       await client.query("ROLLBACK");
+
+      console.error(`[FAILED] Migration: ${migration.name} `);
+
       throw error;
     }
+  }
 
-    console.log("Migration down completed.");
-  } finally {
-    client.release();
+  console.log("[SUCCESS] All migrations completed.");
+}
+
+async function migrateDown(client: PoolClient): Promise<void> {
+  const result = await client.query<{ name: string }>(
+    `
+      SELECT name
+      FROM public.schema_migrations
+      ORDER BY executed_at DESC, name DESC
+      LIMIT 1
+    `
+  );
+
+  const migration = result.rows[0];
+
+  if (!migration) {
+    console.log("[INFO] No migration to rollback.");
+    return;
+  }
+
+  const file = `${migration.name}.down.sql`;
+  const filePath = path.join(MIGRATIONS_DIR, file);
+
+  let sql: string;
+
+  try {
+    sql = await readFile(filePath, "utf8");
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+      throw new Error(`Rollback file not found: ${file} `);
+    }
+
+    throw error;
+  }
+
+  console.log(`[ROLLBACK] Executing: ${migration.name} `);
+
+  await client.query("BEGIN");
+
+  try {
+    await client.query(sql);
+
+    await client.query(
+      `
+        DELETE FROM public.schema_migrations
+        WHERE name = $1
+  `,
+      [migration.name]
+    );
+
+    await client.query("COMMIT");
+
+    console.log(`[SUCCESS] Rolled back: ${migration.name} `);
+  } catch (error) {
+    await client.query("ROLLBACK");
+
+    console.error(`[FAILED] Rollback: ${migration.name} `);
+
+    throw error;
   }
 }
 
@@ -163,42 +169,47 @@ async function migrate(): Promise<void> {
     throw new Error("Gunakan perintah: up atau down");
   }
 
+  const client = await pool.connect();
+
   let lockAcquired = false;
 
   try {
-    const client = await pool.connect();
+    console.log("[INFO] Acquiring migration lock...");
 
+    await client.query(
+      "SELECT pg_advisory_lock($1)",
+      [LOCK_ID]
+    );
+
+    lockAcquired = true;
+
+    console.log("[INFO] Migration lock acquired.");
+
+    await ensureMigrationTable(client);
+
+    if (command === "up") {
+      await migrateUp(client);
+    } else {
+      await migrateDown(client);
+    }
+  } finally {
     try {
-      await client.query(
-        "SELECT pg_advisory_lock($1)",
-        [LOCK_ID]
-      );
-
-      lockAcquired = true;
-
-      await ensureMigrationTable();
-
-      if (command === "up") {
-        await migrateUp();
-      } else {
-        await migrateDown();
-      }
-    } finally {
       if (lockAcquired) {
         await client.query(
           "SELECT pg_advisory_unlock($1)",
           [LOCK_ID]
         );
-      }
 
+        console.log("[INFO] Migration lock released.");
+      }
+    } finally {
       client.release();
+      await pool.end();
     }
-  } finally {
-    await pool.end();
   }
 }
 
 migrate().catch((error: unknown) => {
-  console.error("Migration error:", error);
+  console.error("[MIGRATION ERROR]", error);
   process.exitCode = 1;
 });
