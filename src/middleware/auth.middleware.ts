@@ -1,4 +1,3 @@
-
 import type { NextFunction, Request, Response } from "express";
 import { verifyAccessToken } from "../utils/jwt.js";
 import { sendError } from "../utils/response.js";
@@ -11,8 +10,13 @@ export function authMiddleware(
   const authHeader = req.headers.authorization;
 
   if (!authHeader || !authHeader.startsWith("Bearer ")) {
-    return sendError(res, 401, "Authorization header must use Bearer token");
+    return sendError(
+      res,
+      401,
+      "Token autentikasi tidak ditemukan. Silakan login terlebih dahulu."
+    );
   }
+
   const token = authHeader.slice("Bearer ".length).trim();
 
   try {
@@ -25,6 +29,10 @@ export function authMiddleware(
 
     return next();
   } catch {
-    return sendError(res, 401, "Invalid or expired token");
+    return sendError(
+      res,
+      401,
+      "Token tidak valid atau sudah kedaluwarsa. Silakan login kembali."
+    );
   }
 }

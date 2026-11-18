@@ -1,10 +1,11 @@
+
 import multer from "multer";
 
 export const uploadImage = multer({
   storage: multer.memoryStorage(),
   limits: {
     fileSize: 5 * 1024 * 1024,
-    files: 1,
+    files: 5,
   },
 
   fileFilter: (_req, file, callback) => {
@@ -22,4 +23,4 @@ export const uploadImage = multer({
 
     callback(null, true);
   },
-}).single("image");
+});
