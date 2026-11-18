@@ -16,11 +16,9 @@ export const createBusinessInformationService = async (
       average_monthly_revenue,
       employee_count,
       business_goals
-    ) 
-      VALUES (
-      $1, $2, $3, $4, $6, $7, $8
-      )
-      RETURNING *
+    )
+    VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+    RETURNING *
     `,
     [
       businessId,
@@ -33,5 +31,6 @@ export const createBusinessInformationService = async (
       data.business_goals
     ]
   );
-  return result.rows[0]
-}
+
+  return result.rows[0];
+};
