@@ -15,6 +15,7 @@ export const createProductSchema = z.object({
 
   name: z
     .string()
+    .trim()
     .min(1, "Nama produk wajib diisi")
     .max(150, "Nama produk maksimal 150 karakter"),
 
