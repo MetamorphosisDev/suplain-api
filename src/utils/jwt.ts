@@ -5,8 +5,7 @@ import type { UserRole } from "../types/role.types.js";
 
 export interface JwtPayload {
   userId: string;
-  email: string;
-  role: UserRole;
+  role: UserRole
 }
 
 export function generateAccessToken(payload: JwtPayload) {

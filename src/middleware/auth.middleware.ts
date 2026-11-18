@@ -24,7 +24,7 @@ export function authMiddleware(
 
     req.user = {
       id: payload.userId,
-      role: payload.role,
+      role: payload.role
     };
 
     return next();

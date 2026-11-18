@@ -28,8 +28,7 @@ export async function registerUser(data: RegisterInput) {
 
   const token = generateAccessToken({
     userId: user.id,
-    email: user.email,
-    role: user.role,
+    role: user.role
   });
 
   return { user, token };
@@ -57,8 +56,7 @@ export async function loginUser(data: LoginInput) {
 
   const token = generateAccessToken({
     userId: user.id,
-    email: user.email,
-    role: user.role,
+    role: user.role
   });
 
   return {
