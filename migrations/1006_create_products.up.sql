@@ -1,8 +1,9 @@
+-- Sequence kode produk
 CREATE SEQUENCE IF NOT EXISTS public.product_code_seq
     START WITH 1
     INCREMENT BY 1;
 
--- Pemasok
+-- Tabel produk
 CREATE TABLE products (
     code VARCHAR(20) PRIMARY KEY DEFAULT
         ('PR-' || LPAD(NEXTVAL('public.product_code_seq')::TEXT, 6, '0')),
@@ -10,7 +11,9 @@ CREATE TABLE products (
     supplier_id UUID NOT NULL
         REFERENCES users(id) ON DELETE RESTRICT,
 
-    category_id BIGINT NOT NULL,
+    category_id BIGINT NOT NULL
+        REFERENCES categories(id) ON DELETE RESTRICT,
+
     unit_id SMALLINT NOT NULL
         REFERENCES product_units(id) ON DELETE RESTRICT,
 
@@ -35,24 +38,21 @@ CREATE TABLE products (
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
 
-    UNIQUE (supplier_id, name),
-    UNIQUE (code, supplier_id),
-
-    FOREIGN KEY (category_id, supplier_id)
-        REFERENCES categories(id, supplier_id)
-        ON DELETE RESTRICT
+    UNIQUE (supplier_id, name)
 );
 
 -- Index produk
-CREATE INDEX idx_products_supplier ON products(supplier_id);
+CREATE INDEX idx_products_supplier
+ON products(supplier_id);
 
-CREATE INDEX idx_products_category ON products(category_id);
+CREATE INDEX idx_products_category
+ON products(category_id);
 
 CREATE INDEX idx_products_available
-    ON products(category_id, name)
-    WHERE is_active = TRUE AND is_available = TRUE;
+ON products(category_id, name)
+WHERE is_active = TRUE AND is_available = TRUE;
 
--- Tabel produk
+-- Trigger updated_at
 CREATE TRIGGER trg_products_updated_at
 BEFORE UPDATE ON products
 FOR EACH ROW
