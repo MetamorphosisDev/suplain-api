@@ -5,13 +5,11 @@ import {
   updateProfile,
   deleteProfile,
 } from "../controllers/profile.controller.js";
-import { authMiddleware } from "../middleware/auth.middleware.js";
 import { rateLimitAcces } from "../middleware/settings/rate-limit.middleware.js";
 
 const router = Router();
 
 // Settings
-router.use(authMiddleware);
 
 // Get profile
 router.get("/",
