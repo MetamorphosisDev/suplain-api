@@ -1,5 +1,7 @@
+
 import type { Request, Response } from "express";
 import { pool } from "../config/db.js";
+import { sendSuccess, sendError } from "../utils/response.js";
 
 export async function databaseTest(
   _req: Request,
@@ -10,20 +12,20 @@ export async function databaseTest(
       "SELECT NOW() AS current_time"
     );
 
-    res.status(200).json({
-      success: true,
-      message: "PostgreSQL connected successfully",
-      data: result.rows[0],
-    });
+    return sendSuccess(
+      res,
+      200,
+      "PostgreSQL connected successfully",
+      result.rows[0]
+    );
   } catch (error) {
     console.error("Database error:", error);
 
-    res.status(500).json({
-      success: false,
-      message: "Failed to connect to PostgreSQL",
-      error: error instanceof Error
-        ? error.message
-        : "Unknown error",
-    });
+    return sendError(
+      res,
+      500,
+      "Failed to connect to PostgreSQL",
+      error
+    );
   }
 }

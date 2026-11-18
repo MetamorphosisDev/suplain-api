@@ -10,12 +10,10 @@ import {
   deleteBusinessProfileService,
 } from "../services/business-profiles.service.js";
 
-import {
-  createBusinessProfileSchema,
-} from "../validations/bussiness-profile.validation.js";
+import { createBusinessProfileSchema } from "../validations/bussiness-profile.validation.js";
 
 import { uploadImage } from "../utils/cloudinary-upload.js";
-import { sendSuccess } from "../utils/response.js";
+import { sendSuccess, sendError } from "../utils/response.js";
 
 // GET HOMEPAGE
 export const getHomeProfile = async (
@@ -41,7 +39,12 @@ export const getAllBusinessProfiles = async (
   try {
     const result = await getAllBusinessProfilesService();
 
-    return sendSuccess(res, 200, "Berhasil mengambil semua profil usaha.", result);
+    return sendSuccess(
+      res,
+      200,
+      "Berhasil mengambil semua profil usaha.",
+      result
+    );
   } catch (error) {
     next(error);
   }
@@ -57,19 +60,13 @@ export const getBusinessProfileById = async (
     const id = req.params.id;
 
     if (typeof id !== "string") {
-      return res.status(400).json({
-        success: false,
-        message: "ID profil usaha tidak valid.",
-      });
+      return sendError(res, 400, "ID profil usaha tidak valid.");
     }
 
     const result = await getBusinessProfileByIdService(id);
 
     if (!result) {
-      return res.status(404).json({
-        success: false,
-        message: "Profil usaha tidak ditemukan.",
-      });
+      return sendError(res, 404, "Profil usaha tidak ditemukan.");
     }
 
     return sendSuccess(res, 200, "Berhasil mengambil profil usaha.", result);
@@ -85,7 +82,16 @@ export const createBusinessProfile = async (
   next: NextFunction
 ) => {
   try {
-    const validatedData = createBusinessProfileSchema.parse(req.body);
+    const validation = createBusinessProfileSchema.safeParse(req.body);
+
+    if (!validation.success) {
+      return sendError(
+        res,
+        400,
+        "Validasi gagal.",
+        validation.error.flatten().fieldErrors
+      );
+    }
 
     const files = req.files as {
       business_logo?: Express.Multer.File[];
@@ -101,7 +107,7 @@ export const createBusinessProfile = async (
       : undefined;
 
     const result = await createBusinessProfileService(req.user!.id, {
-      ...validatedData,
+      ...validation.data,
       ...(business_logo_url && { business_logo_url }),
       ...(business_image_url && { business_image_url }),
     });
@@ -122,21 +128,24 @@ export const updateBusinessProfile = async (
     const id = req.params.id;
 
     if (typeof id !== "string") {
-      return res.status(400).json({
-        success: false,
-        message: "ID profil usaha tidak valid.",
-      });
+      return sendError(res, 400, "ID profil usaha tidak valid.");
     }
 
-    const validatedData = createBusinessProfileSchema.parse(req.body);
+    const validation = createBusinessProfileSchema.safeParse(req.body);
+
+    if (!validation.success) {
+      return sendError(
+        res,
+        400,
+        "Validasi gagal.",
+        validation.error.flatten().fieldErrors
+      );
+    }
 
     const existingProfile = await getBusinessProfileByIdService(id);
 
     if (!existingProfile || existingProfile.user_id !== req.user!.id) {
-      return res.status(404).json({
-        success: false,
-        message: "Profil usaha tidak ditemukan.",
-      });
+      return sendError(res, 404, "Profil usaha tidak ditemukan.");
     }
 
     const files = req.files as {
@@ -156,7 +165,7 @@ export const updateBusinessProfile = async (
       id,
       req.user!.id,
       {
-        ...validatedData,
+        ...validation.data,
         business_logo_url,
         business_image_url,
       }
@@ -178,19 +187,13 @@ export const deleteBusinessProfile = async (
     const id = req.params.id;
 
     if (typeof id !== "string") {
-      return res.status(400).json({
-        success: false,
-        message: "ID profil usaha tidak valid.",
-      });
+      return sendError(res, 400, "ID profil usaha tidak valid.");
     }
 
     const result = await deleteBusinessProfileService(id, req.user!.id);
 
     if (!result) {
-      return res.status(404).json({
-        success: false,
-        message: "Profil usaha tidak ditemukan.",
-      });
+      return sendError(res, 404, "Profil usaha tidak ditemukan.");
     }
 
     return sendSuccess(res, 200, "Profil usaha berhasil dihapus.", result);

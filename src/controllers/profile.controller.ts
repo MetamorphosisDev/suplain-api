@@ -6,7 +6,7 @@ import {
   deleteProfileService,
 } from "../services/profile.service.js";
 import { updateProfileSchema } from "../validations/profile.validation.js";
-import { sendSuccess } from "../utils/response.js";
+import { sendSuccess, sendError } from "../utils/response.js";
 
 // GET PROFILE
 export const getProfile = async (
@@ -18,10 +18,7 @@ export const getProfile = async (
     const profile = await getProfileService(req.user!.id);
 
     if (!profile) {
-      return res.status(404).json({
-        success: false,
-        message: "Profil tidak ditemukan.",
-      });
+      return sendError(res, 404, "Profil tidak ditemukan.");
     }
 
     return sendSuccess(res, 200, "Berhasil mengambil profil.", profile);
@@ -40,11 +37,12 @@ export const updateProfile = async (
     const validation = updateProfileSchema.safeParse(req.body);
 
     if (!validation.success) {
-      return res.status(400).json({
-        success: false,
-        message: "Validasi gagal.",
-        errors: validation.error.flatten().fieldErrors,
-      });
+      return sendError(
+        res,
+        400,
+        "Validasi gagal.",
+        validation.error.flatten().fieldErrors
+      );
     }
 
     const profile = await updateProfileService(
@@ -53,10 +51,7 @@ export const updateProfile = async (
     );
 
     if (!profile) {
-      return res.status(404).json({
-        success: false,
-        message: "Profil tidak ditemukan.",
-      });
+      return sendError(res, 404, "Profil tidak ditemukan.");
     }
 
     return sendSuccess(res, 200, "Berhasil memperbarui profil.", profile);
@@ -75,10 +70,7 @@ export const deleteProfile = async (
     const profile = await deleteProfileService(req.user!.id);
 
     if (!profile) {
-      return res.status(404).json({
-        success: false,
-        message: "Profil tidak ditemukan.",
-      });
+      return sendError(res, 404, "Profil tidak ditemukan.");
     }
 
     return sendSuccess(res, 200, "Berhasil menghapus akun.", profile);
