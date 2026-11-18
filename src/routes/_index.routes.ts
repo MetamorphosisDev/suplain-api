@@ -6,6 +6,7 @@ import authRouter from "./auth.routes.js";
 import accountRouter from "./profile.routes.js";
 import businessRouter from "./business-profiles.routes.js"
 import businessInformRouter from "./business-information.routes.js"
+import categoryRouter from "./category.routes.js"
 
 import { authMiddleware } from "../middleware/auth.middleware.js";
 
@@ -13,7 +14,6 @@ const router = Router();
 
 // HEALTH
 router.get("/test-db", databaseTest);
-
 // AUTH
 router.use("/auth", authRouter);
 
@@ -22,9 +22,11 @@ router.use(authMiddleware);
 
 // ACCOUNT / PROFILE
 router.use("/profile", accountRouter);
-
 // BUSINESS PROFILE
 router.use("/business-profile", businessRouter)
 router.use("/business-information", businessInformRouter)
+// CATEGORY
+router.use("/categories", categoryRouter)
+
 
 export default router;
