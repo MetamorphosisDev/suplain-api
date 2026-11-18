@@ -2,6 +2,7 @@
 import { pool } from "../config/db.js";
 import type { UpdateProfileInput } from "../validations/profile.validation.js";
 
+// note: profile is private
 // get profile by id
 export const getProfileService = async (userId: string) => {
   const result = await pool.query(

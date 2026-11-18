@@ -1,99 +1,91 @@
 
 import { z } from "zod";
 
-// Create business profile
 export const createBusinessProfileSchema = z.object({
-  business_name: z
-    .string()
+  business_name: z.string()
     .min(1, "Nama usaha wajib diisi")
-    .max(100, "Nama usaha maksimal 100 karakter"),
+    .max(150, "Nama usaha maksimal 150 karakter"),
 
-  business_description: z
-    .string()
-    .max(500, "Deskripsi usaha maksimal 500 karakter")
+  business_description: z.string()
+    .max(2000, "Deskripsi usaha maksimal 2000 karakter")
     .optional(),
 
-  business_type: z
-    .string()
-    .max(50, "Jenis usaha maksimal 50 karakter")
+  business_category: z.string()
+    .max(100, "Kategori usaha maksimal 100 karakter")
     .optional(),
 
-  business_category: z
-    .string()
-    .max(50, "Kategori usaha maksimal 50 karakter")
+  established_date: z.string()
+    .date("Format tanggal berdiri tidak valid")
     .optional(),
 
-  established_date: z
-    .iso
-    .date("Format tanggal pendirian tidak valid")
+  business_email: z.string()
+    .email("Format email usaha tidak valid")
+    .max(255, "Email usaha maksimal 255 karakter")
     .optional(),
 
-  business_email: z
-    .string()
-    .email("Email usaha tidak valid")
-    .max(100, "Email usaha maksimal 100 karakter")
+  business_phone: z.string()
+    .max(20, "Nomor telepon usaha maksimal 20 karakter")
     .optional(),
 
-  business_phone: z
-    .string()
-    .regex(/^[0-9]{10,15}$/, "Nomor telepon usaha tidak valid")
+  alternative_phone: z.string()
+    .max(20, "Nomor telepon alternatif maksimal 20 karakter")
     .optional(),
 
-  website_url: z
-    .string()
-    .url("URL website tidak valid")
+  socialmedia_url: z.string()
+    .max(255, "URL media sosial maksimal 255 karakter")
+    .optional(),
+
+  website_url: z.string()
     .max(255, "URL website maksimal 255 karakter")
     .optional(),
 
-  business_logo_url: z
-    .string()
-    .url("URL logo tidak valid")
-    .max(255, "URL logo maksimal 255 karakter")
+  business_logo_url: z.string()
     .optional(),
 
-  business_image_url: z
-    .string()
-    .url("URL foto usaha tidak valid")
+  business_image_url: z.string()
     .optional(),
 
-  business_address: z
-    .string()
-    .min(15, "Alamat harus lengkap")
-    .max(255, "Alamat usaha maksimal 255 karakter"),
+  business_address: z.string()
+    .min(1, "Alamat usaha wajib diisi"),
 
-  village: z
-    .string()
-    .max(50, "Kelurahan maksimal 50 karakter")
+  village: z.string()
+    .max(100, "Nama kelurahan/desa maksimal 100 karakter")
     .optional(),
 
-  district: z
-    .string()
-    .max(50, "Kecamatan maksimal 50 karakter")
+  district: z.string()
+    .max(100, "Nama kecamatan maksimal 100 karakter")
     .optional(),
 
-  city: z
-    .string()
-    .max(50, "Kota maksimal 50 karakter")
+  city: z.string()
+    .max(100, "Nama kota maksimal 100 karakter")
     .default("Depok"),
 
-  province: z
-    .string()
-    .max(50, "Provinsi maksimal 50 karakter")
+  province: z.string()
+    .max(100, "Nama provinsi maksimal 100 karakter")
     .default("Jawa Barat"),
 
-  postal_code: z
-    .string()
-    .regex(/^[0-9]{5}$/, "Kode pos harus terdiri dari 5 digit")
+  postal_code: z.string()
+    .max(10, "Kode pos maksimal 10 karakter")
+    .optional(),
+
+  operating_days: z.string()
+    .max(100, "Hari operasional maksimal 100 karakter")
+    .optional(),
+
+  opening_time: z.string()
+    .regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Format jam buka harus HH:mm")
+    .optional(),
+
+  closing_time: z.string()
+    .regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Format jam tutup harus HH:mm")
     .optional(),
 });
 
 export const updateBusinessProfileSchema =
-  createBusinessProfileSchema.partial();
+  createBusinessProfileSchema;
 
-export type CreateBusinessProfileInput = z.infer<
-  typeof createBusinessProfileSchema
->;
+export type CreateBusinessProfileInput =
+  z.infer<typeof createBusinessProfileSchema>;
 
-export type UpdateBusinessProfileInput = z.infer<
-  typeof updateBusinessProfileSchema
->;
+export type BusinessProfileInput =
+  z.infer<typeof updateBusinessProfileSchema>;

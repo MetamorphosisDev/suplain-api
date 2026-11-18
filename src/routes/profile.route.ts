@@ -10,7 +10,7 @@ import { rateLimitAcces } from "../middleware/settings/rate-limit.middleware.js"
 
 const router = Router();
 
-// Auth
+// Settings
 router.use(authMiddleware);
 
 // Get profile
