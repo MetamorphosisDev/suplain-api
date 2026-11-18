@@ -6,7 +6,7 @@ import {
   deleteProfileService,
 } from "../services/profile.service.js";
 import { updateProfileSchema } from "../validations/profile.validation.js";
-import { sendSucces } from "../utils/response.js";
+import { sendSuccess } from "../utils/response.js";
 
 // GET PROFILE
 export const getProfile = async (
@@ -24,7 +24,7 @@ export const getProfile = async (
       });
     }
 
-    return sendSucces(res, 200, "Berhasil mengambil profil.", profile);
+    return sendSuccess(res, 200, "Berhasil mengambil profil.", profile);
   } catch (error) {
     next(error);
   }
@@ -59,7 +59,7 @@ export const updateProfile = async (
       });
     }
 
-    return sendSucces(res, 200, "Berhasil memperbarui profil.", profile);
+    return sendSuccess(res, 200, "Berhasil memperbarui profil.", profile);
   } catch (error) {
     next(error);
   }
@@ -81,7 +81,7 @@ export const deleteProfile = async (
       });
     }
 
-    return sendSucces(res, 200, "Berhasil menghapus akun.", profile);
+    return sendSuccess(res, 200, "Berhasil menghapus akun.", profile);
   } catch (error) {
     next(error);
   }

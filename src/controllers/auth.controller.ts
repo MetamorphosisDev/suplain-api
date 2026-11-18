@@ -1,7 +1,7 @@
 
 import type { Request, Response } from "express";
 import { registerUser, loginUser } from "../services/auth.service.js";
-import { sendSucces, sendError } from "../utils/response.js";
+import { sendSuccess, sendError } from "../utils/response.js";
 import { registerSchema, loginSchema } from "../validations/auth.validation.js";
 
 export async function register(req: Request, res: Response) {
@@ -14,7 +14,7 @@ export async function register(req: Request, res: Response) {
 
     const result = await registerUser(validation.data);
 
-    return sendSucces(res, 201, "Register berhasil", result);
+    return sendSuccess(res, 201, "Register berhasil", result);
   } catch (error) {
     return sendError(res, 400, "Register gagal", error);
   }
@@ -30,7 +30,7 @@ export async function login(req: Request, res: Response) {
 
     const result = await loginUser(validation.data);
 
-    return sendSucces(res, 200, "Login berhasil", result);
+    return sendSuccess(res, 200, "Login berhasil", result);
   } catch (error) {
     return sendError(res, 401, "Login gagal", error);
   }
