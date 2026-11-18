@@ -12,6 +12,7 @@ import {
 
 import { uploadImage } from "../middleware/upload.middleware.js";
 import { authorize } from "../middleware/role.middleware.js";
+import { rateLimitAcces } from "../middleware/settings/rate-limit.middleware.js";
 
 const router = Router();
 
@@ -29,6 +30,7 @@ router.get("/:id", getBusinessProfileById);
 router.post(
   "/",
   authorize("supplier"),
+  rateLimitAcces(15, "Terlalu banyak percobaan. Coba lagi nanti"),
   businessImageFields,
   createBusinessProfile
 );
@@ -36,6 +38,7 @@ router.post(
 router.put(
   "/:id",
   authorize("supplier"),
+  rateLimitAcces(7, "Terlalu banyak percobaan. Coba lagi nanti"),
   businessImageFields,
   updateBusinessProfile
 );
@@ -43,6 +46,7 @@ router.put(
 router.delete(
   "/:id",
   authorize("supplier"),
+  rateLimitAcces(8, "Terlalu banyak percobaan. Coba lagi nanti"),
   deleteBusinessProfile
 );
 
