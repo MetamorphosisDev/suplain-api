@@ -17,8 +17,7 @@ export const createBusinessInformation = async (
       return sendError(
         res,
         400,
-        "Validasi gagal.",
-        validation.error.flatten().fieldErrors
+        validation.error.issues[0]?.message ?? "Data tidak valid."
       );
     }
 
