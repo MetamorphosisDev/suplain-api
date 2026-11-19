@@ -8,6 +8,7 @@ import businessRouter from "./business-profiles.routes.js"
 import businessInformRouter from "./business-information.routes.js"
 import categoryRouter from "./category.routes.js"
 import productunitsRouter from "./product-unit.routes.js"
+import productRouter from "./product.routes.js"
 
 import { authMiddleware } from "../middleware/auth.middleware.js";
 
@@ -30,6 +31,7 @@ router.use("/business-information", businessInformRouter)
 router.use("/categories", categoryRouter)
 // PRODUCT-UNITS
 router.use("/product-units", productunitsRouter)
+router.use("/product", productRouter)
 
 
 export default router;
