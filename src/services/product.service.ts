@@ -56,6 +56,33 @@ export const getProductByIdService = async (code: string) => {
   return result.rows[0] ?? null;
 };
 
+export const getProductByCategoryService = async (categoryId: string) => {
+  const result = await pool.query(
+    `
+    SELECT
+      code,
+      supplier_id,
+      category_id,
+      unit_id,
+      name,
+      description,
+      price,
+      stock,
+      minimum_order_quantity,
+      image_url,
+      created_at,
+      updated_at
+    FROM products
+    WHERE category_id = $1
+      AND is_active = TRUE
+      AND is_available = TRUE
+    ORDER BY created_at DESC
+    `,
+    [categoryId]
+  );
+
+  return result.rows;
+};
 
 //Suplier
 export const createProductService = async (
