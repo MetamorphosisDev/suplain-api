@@ -8,7 +8,7 @@ export function authorize(role: UserRole) {
       return sendError(
         res,
         403,
-        "Anda tidak memiliki akses untuk melakukan tindakan ini."
+        "Anda tidak memiliki akses."
       );
     }
 
