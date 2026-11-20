@@ -1,24 +1,41 @@
-# Suplain Backend
 
-![Node.js](https://img.shields.io/badge/node.js-6DA55E.svg?style=for-the-badge&logo=node.js&logoColor=white)
-![TypeScript](https://img.shields.io/badge/typescript-007ACC.svg?style=for-the-badge&logo=typescript&logoColor=white)
-![Express.js](https://img.shields.io/badge/express.js-000000.svg?style=for-the-badge&logo=express&logoColor=white)
-![PostgreSQL](https://img.shields.io/badge/postgres-%23316192.svg?style=for-the-badge&logo=postgresql&logoColor=white)
-![Zod](https://img.shields.io/badge/zod-%23444444.svg?style=for-the-badge&logo=zod&logoColor=white)
-![JWT](https://img.shields.io/badge/JWT-%23007ACC.svg?style=for-the-badge&logo=jsonwebtokens&logoColor=white)
-![bcrypt](https://img.shields.io/badge/bcrypt-%23FF5722.svg?style=for-the-badge&logo=bcrypt&logoColor=white)
-![Multer](https://img.shields.io/badge/multer-%23E53935.svg?style=for-the-badge&logo=multer&logoColor=white)
-![Cloudinary](https://img.shields.io/badge/cloudinary-%23287DFA.svg?style=for-the-badge&logo=cloudinary&logoColor=white)
-![npm](https://img.shields.io/badge/npm-%23CB3837.svg?style=for-the-badge&logo=npm&logoColor=white)
-![Docker](https://img.shields.io/badge/docker-%230db7ed.svg?style=for-the-badge&logo=docker&logoColor=white)
-![REST API](https://img.shields.io/badge/REST%20API-007ACC.svg?style=for-the-badge&logo=rest&logoColor=white)
+<div align="center">
+  <img src="assets/imagelogo-suplain.png" alt="Suplain Logo" width="180" />
 
-**Project:** Suplain API - Raw Material Procurement Platform
-**Runtime:** Node.js + Express.js 5 + TypeScript
-**Database:** PostgreSQL
-**Documentation language:** English
+  <h1>Suplain Backend</h1>
+
+  <p>
+    RESTful API for Suplain — A Raw Material Procurement Platform
+  </p>
+
+  <p>
+    <img src="https://img.shields.io/badge/Node.js-6DA55E?style=for-the-badge&logo=node.js&logoColor=white" alt="Node.js" />
+    <img src="https://img.shields.io/badge/TypeScript-007ACC?style=for-the-badge&logo=typescript&logoColor=white" alt="TypeScript" />
+    <img src="https://img.shields.io/badge/Express.js-000000?style=for-the-badge&logo=express&logoColor=white" alt="Express.js" />
+    <img src="https://img.shields.io/badge/PostgreSQL-316192?style=for-the-badge&logo=postgresql&logoColor=white" alt="PostgreSQL" />
+    <img src="https://img.shields.io/badge/Zod-444444?style=for-the-badge&logo=zod&logoColor=white" alt="Zod" />
+    <img src="https://img.shields.io/badge/JWT-007ACC?style=for-the-badge&logo=jsonwebtokens&logoColor=white" alt="JWT" />
+    <img src="https://img.shields.io/badge/bcrypt-FF5722?style=for-the-badge&logo=bcrypt&logoColor=white" alt="bcrypt" />
+    <img src="https://img.shields.io/badge/Multer-E53935?style=for-the-badge&logo=files&logoColor=white" alt="Multer" />
+    <img src="https://img.shields.io/badge/Cloudinary-287DFA?style=for-the-badge&logo=cloudinary&logoColor=white" alt="Cloudinary" />
+    <img src="https://img.shields.io/badge/npm-CB3837?style=for-the-badge&logo=npm&logoColor=white" alt="npm" />
+    <img src="https://img.shields.io/badge/Docker-0db7ed?style=for-the-badge&logo=docker&logoColor=white" alt="Docker" />
+    <img src="https://img.shields.io/badge/REST%20API-007ACC?style=for-the-badge&logo=fastapi&logoColor=white" alt="REST API" />
+  </p>
+
+  <p>
+    <strong>Project:</strong> Suplain API - Raw Material Procurement Platform
+    <br />
+    <strong>Runtime:</strong> Node.js + Express.js 5 + TypeScript
+    <br />
+    <strong>Database:</strong> PostgreSQL
+    <br />
+    <strong>Documentation:</strong> English
+  </p>
+</div>
 
 ---
+
 
 ## 1. Overview
 
