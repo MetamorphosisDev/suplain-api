@@ -1,4 +1,3 @@
-
 <div align="center">
   <img src="assets/imagelogo-suplain.png" alt="Suplain Logo" width="180" />
 
@@ -36,116 +35,90 @@
 
 ---
 
+## Table of Contents
+
+- [Overview](#1-overview)
+- [Technology Stack](#2-technology-stack)
+- [Project Structure](#3-project-structure)
+- [System Architecture](#4-system-architecture)
+- [Getting Started](#5-getting-started)
+- [Environment Variables](#6-environment-variables)
+- [API Summary](#7-api-summary)
+- [Authentication](#8-authentication)
+- [Database](#9-database)
+- [API Workflow](#10-api-workflow)
+- [Known Issues](#11-known-issues)
+- [Security Considerations](#12-security-considerations)
+- [Testing](#13-testing)
+- [Development Conventions](#14-development-conventions)
+- [Deployment](#15-deployment)
+
+---
 
 ## 1. Overview
 
-The Suplain backend is a REST API for a digital platform connecting SME owners with raw material suppliers. Owners browse product catalogs, create purchase orders, and track fulfillment. Suppliers manage business profiles, product catalogs, stock levels, and incoming orders.
+The Suplain backend is a REST API for a digital platform connecting MSME owners with raw material suppliers.
 
-**Architecture:** Layered monolith with feature-organized modules (routes -> controllers -> validations -> services -> PostgreSQL). No microservices, no ORM, no repository layer - services call `pool.query` directly.
+Owners can browse product catalogs, create purchase orders, and track order fulfillment. Suppliers can manage business profiles, product catalogs, stock levels, and incoming orders.
 
-**Key characteristics:**
-- Stateless JWT authentication (access token only, no refresh tokens in MVP)
-- Zod validation on all request bodies
-- Parameterized SQL queries (no SQL injection risk)
-- Cloudinary for image storage
-- In-memory rate limiting per route
-- Soft deletion for all core entities
+**Architecture:** Layered monolith with feature-organized modules.
+
+The application follows a straightforward architecture:
+
+`Routes → Controllers → Validations → Services → PostgreSQL`
+
+The project does not use microservices, an ORM, or a separate repository layer. Services communicate directly with PostgreSQL through `pool.query`.
+
+### Key Characteristics
+
+- Stateless JWT authentication.
+- Role-based authorization for owners and suppliers.
+- Zod request validation.
+- Parameterized SQL queries.
+- Cloudinary for image storage.
+- Rate limiting for API protection.
+- PostgreSQL relational database.
 
 ---
 
 ## 2. Technology Stack
 
 | Layer | Technology | Version |
-|-------|------------|---------|
+|---|---|---|
 | Runtime | Node.js | 20+ |
 | Language | TypeScript | 6.x |
 | Framework | Express.js | 5.x |
 | Database | PostgreSQL | 14+ |
-| DB Driver | pg (node-postgres) | 8.x |
+| Database Driver | pg (node-postgres) | 8.x |
 | Validation | Zod | 4.x |
-| Auth | jsonwebtoken | 9.x |
+| Authentication | jsonwebtoken | 9.x |
 | Password Hashing | bcrypt | 6.x |
-| File Upload | multer | 2.x |
+| File Upload | Multer | 2.x |
 | Image Storage | Cloudinary | 2.x |
 | Rate Limiting | express-rate-limit | 8.x |
 | Migrations | node-pg-migrate | 9.x |
-| Dev Runner | tsx | 4.x |
+| Development Runner | tsx | 4.x |
 
 ---
 
 ## 3. Project Structure
 
-```
-suplain_api/
-├── src/
-│   ├── index.ts                  # Express app entry point, middleware setup
-│   ├── config/
-│   │   ├── db.ts                 # PostgreSQL pool
-│   │   └── env.ts                # Environment variable parsing
-│   ├── middleware/
-│   │   ├── auth.ts               # JWT verification, role authorization
-│   │   ├── rate-limit.ts         # express-rate-limit configuration
-│   │   ├── upload.ts             # Multer file upload
-│   │   └── settings/
-│   │       ├── error.middleware.ts
-│   │       └── not-found.middleware.ts
-│   ├── routes/
-│   │   ├── _index.routes.ts      # Route registration hub
-│   │   ├── auth.routes.ts
-│   │   ├── profile.routes.ts
-│   │   ├── business-profiles.routes.ts
-│   │   ├── business-information.routes.ts
-│   │   ├── categories.routes.ts
-│   │   ├── product-units.routes.ts
-│   │   ├── products.routes.ts
-│   │   ├── orders.routes.ts
-│   │   ├── order-items.routes.ts
-│   │   ├── order-status.routes.ts
-│   │   └── stock-movements.routes.ts
-│   ├── controllers/
-│   │   ├── auth.controller.ts
-│   │   ├── profile.controller.ts
-│   │   ├── business-profiles.controller.ts
-│   │   ├── business-information.controller.ts
-│   │   ├── categories.controller.ts
-│   │   ├── product-units.controller.ts
-│   │   ├── products.controller.ts
-│   │   ├── orders.controller.ts
-│   │   ├── order-items.controller.ts
-│   │   ├── order-status.controller.ts
-│   │   └── stock-movements.controller.ts
-│   ├── services/
-│   │   ├── auth.service.ts
-│   │   ├── profile.service.ts
-│   │   ├── business-profiles.service.ts
-│   │   ├── business-information.service.ts
-│   │   ├── categories.service.ts
-│   │   ├── product-units.service.ts
-│   │   ├── products.service.ts
-│   │   ├── order.service.ts
-│   │   ├── order-items.service.ts
-│   │   ├── order-status.service.ts
-│   │   └── stock-movements.service.ts
-│   ├── validations/
-│   │   ├── auth.validation.ts
-│   │   ├── profile.validation.ts
-│   │   ├── business-profile.validation.ts
-│   │   ├── business-information.validation.ts
-│   │   ├── categories.validation.ts
-│   │   ├── product-unit.validation.ts
-│   │   ├── product.validation.ts
-│   │   ├── order.validation.ts
-│   │   ├── order-item.validation.ts
-│   │   ├── order-status.validation.ts
-│   │   └── stock-movement.validation.ts
-│   ├── types/
-│   │   ├── express.d.ts          # req.user typing
-│   │   └── role.types.ts         # UserRole type
-│   └── utils/
-│       ├── cloudinary-upload.js  # Cloudinary upload helper
-│       ├── jwt.ts                # JWT token generation
-│       ├── password.ts           # bcrypt hash/compare
-│       └── response.ts           # sendSuccess/sendError
+```text
+suplain-api/
+├── .github/
+│   └── workflows/
+│       └── ci.yml
+├── assets/
+│   ├── imagelogo-suplain.png
+│   └── database-schema.png
+├── docs/
+│   ├── BRAND.md
+│   ├── API.md
+│   ├── DATABASE.md
+│   ├── DOCUMENT.md
+│   ├── api-docs.md
+│   ├── backend-docs.md
+│   └── database-docs.md
 ├── migrations/
 │   ├── 901_create_users.up.sql
 │   ├── 901_create_users.down.sql
@@ -169,226 +142,554 @@ suplain_api/
 │   ├── 1010_create_product_stock_movements.down.sql
 │   ├── 1011_create_notifications.up.sql
 │   └── 1011_create_notifications.down.sql
+├── notes/
 ├── scripts/
-│   └── migrate.ts                # Migration runner
-├── docs/
-│   ├── BRAND.md                  # Brand guidelines
-│   ├── API.md                    # API documentation
-│   ├── DATABASE.md               # Database documentation
-│   ├── DOCUMENT.md               # Architecture blueprint
-│   ├── api-docs.md               # API documentation instruction
-│   ├── backend-docs.md           # Backend documentation instruction
-│   └── database-docs.md          # Database documentation instruction
-├── .env.example                  # Environment variable template
+│   └── migrate.ts
+├── src/
+│   ├── index.ts
+│   ├── config/
+│   │   ├── cloudinary.ts
+│   │   ├── db.ts
+│   │   ├── env.ts
+│   │   └── midtrans.ts
+│   ├── controllers/
+│   │   ├── auth.controller.ts
+│   │   ├── business-information.controller.ts
+│   │   ├── business-profiles.controller.ts
+│   │   ├── category.controller.ts
+│   │   ├── health.ts
+│   │   ├── product-unit.controller.ts
+│   │   ├── product.controller.ts
+│   │   ├── profile.controller.ts
+│   │   ├── order.controller.ts
+│   │   ├── order-item.controller.ts
+│   │   ├── order-status-history.controller.ts
+│   │   └── product-stock-movement.controller.ts
+│   ├── middleware/
+│   │   ├── settings/
+│   │   │   ├── error.middleware.ts
+│   │   │   ├── not-found.middleware.ts
+│   │   │   └── rate-limit.middleware.ts
+│   │   ├── auth.middleware.ts
+│   │   ├── role.middleware.ts
+│   │   └── upload.middleware.ts
+│   ├── routes/
+│   │   ├── _index.routes.ts
+│   │   ├── auth.routes.ts
+│   │   ├── business-information.routes.ts
+│   │   ├── business-profiles.routes.ts
+│   │   ├── category.routes.ts
+│   │   ├── order-item.routes.ts
+│   │   ├── order-status-history.routes.ts
+│   │   ├── order.routes.ts
+│   │   ├── product-stock-movement.routes.ts
+│   │   ├── product-unit.routes.ts
+│   │   ├── product.routes.ts
+│   │   └── profile.routes.ts
+│   ├── services/
+│   │   ├── auth.service.ts
+│   │   ├── business-information.service.ts
+│   │   ├── business-profiles.service.ts
+│   │   ├── category.service.ts
+│   │   ├── product-unit.service.ts
+│   │   ├── product.service.ts
+│   │   ├── profile.service.ts
+│   │   ├── order.service.ts
+│   │   ├── order-item.service.ts
+│   │   ├── order-status-history.service.ts
+│   │   └── product-stock-movement.service.ts
+│   ├── types/
+│   │   ├── express.d.ts
+│   │   └── role.types.ts
+│   ├── utils/
+│   │   ├── cloudinary-upload.ts
+│   │   ├── jwt.ts
+│   │   ├── password.ts
+│   │   └── response.ts
+│   └── validations/
+│       ├── auth.validation.ts
+│       ├── business-information.validation.ts
+│       ├── business-profile.validation.ts
+│       ├── order-item.validation.ts
+│       ├── order-status-history.validation.ts
+│       ├── order.validation.ts
+│       ├── product-stock-movement.validation.ts
+│       ├── product.validation.ts
+│       └── profile.validation.ts
+├── .env.example
+├── .gitignore
+├── AGENTS.md
 ├── package.json
+├── package-lock.json
 ├── tsconfig.json
-└── AGENTS.md                     # Agent instructions
+└── README.md
 ```
 
 ---
 
-## 4. Getting Started
+## 4. System Architecture
+
+Suplain uses a layered monolithic architecture to separate application responsibilities and maintain a clear code structure.
+
+### Architecture Diagram
+
+```mermaid
+flowchart TD
+    A["Client Applications<br/>Flutter / Web"] --> B["Express.js API"]
+
+    B --> C["Middleware"]
+    C --> D["Routes"]
+    D --> E["Controllers"]
+    E --> F["Zod Validation"]
+    F --> G["Services"]
+
+    G --> H[("PostgreSQL")]
+    G --> I["Cloudinary"]
+
+    style B fill:#075E54,color:#ffffff,stroke:#075E54
+    style H fill:#DDF3EC,color:#183D37,stroke:#0F8B78
+    style I fill:#DDF3EC,color:#183D37,stroke:#0F8B78
+```
+
+### Layer Responsibilities
+
+| Layer | Responsibility |
+|---|---|
+| Routes | Define API endpoints and middleware. |
+| Middleware | Handle authentication, authorization, uploads, and rate limiting. |
+| Controllers | Handle HTTP requests and responses. |
+| Validations | Validate incoming request data using Zod. |
+| Services | Handle business logic and database operations. |
+| Config | Configure database, environment, and external services. |
+| Utils | Provide reusable helper functions. |
+
+---
+
+## 5. Getting Started
 
 ### Prerequisites
 
-- Node.js 20+
-- PostgreSQL 14+
-- Cloudinary account (for image uploads)
+Make sure the following tools are installed:
 
-### Setup
+- Node.js 20 or higher.
+- npm.
+- PostgreSQL 14 or higher.
+- Cloudinary account for product image uploads.
+
+### Installation
+
+**1. Clone the repository**
 
 ```bash
-# 1. Install dependencies
-npm install
-
-# 2. Configure environment
-cp .env.example .env
-# Edit .env:
-#   DATABASE_URL=postgresql://user:password@localhost:5432/suplain
-#   JWT_SECRET=<random-256-bit-secret>
-#   JWT_ACCESS_TOKEN_TTL=15m
-#   CLOUDINARY_CLOUD_NAME=<your_cloud_name>
-#   CLOUDINARY_API_KEY=<your_api_key>
-#   CLOUDINARY_API_SECRET=<your_api_secret>
-
-# 3. Run database migrations
-npm run migrate:up
-
-# 4. Start development server
-npm run dev
-# Server runs on http://localhost:8080
-# API base: http://localhost:8080/api
+git clone <repository-url>
+cd suplain-api
 ```
 
-### Production build
+**2. Install dependencies**
 
 ```bash
-npm run build          # Compile TypeScript to dist/
-npm start              # Run compiled output
+npm install
+```
+
+**3. Configure environment variables**
+
+```bash
+cp .env.example .env
+```
+
+Update the `.env` file with your configuration.
+
+```env
+DATABASE_URL=postgresql://user:password@localhost:5432/suplain
+
+JWT_SECRET=your-secret-key
+JWT_ACCESS_TOKEN_TTL=15m
+
+CLOUDINARY_CLOUD_NAME=your-cloud-name
+CLOUDINARY_API_KEY=your-api-key
+CLOUDINARY_API_SECRET=your-api-secret
+```
+
+**4. Run database migrations**
+
+```bash
+npm run migrate:up
+```
+
+**5. Start the development server**
+
+```bash
+npm run dev
+```
+
+The development server runs at:
+
+```text
+http://localhost:8080
+```
+
+API base URL:
+
+```text
+http://localhost:8080/api
+```
+
+### Production Build
+
+```bash
+npm run build
+npm start
 ```
 
 ---
 
-## 5. Environment Variables
+## 6. Environment Variables
 
 | Variable | Required | Description |
-|----------|----------|-------------|
-| `DATABASE_URL` | Yes | PostgreSQL connection string |
-| `JWT_SECRET` | Yes | JWT signing secret (min 256 bits) |
-| `JWT_ACCESS_TOKEN_TTL` | Yes | Access token expiration (e.g., `15m`) |
-| `JWT_REFRESH_TOKEN_TTL` | No | Refresh token TTL (currently unused) |
-| `CLOUDINARY_CLOUD_NAME` | Yes (uploads) | Cloudinary cloud name |
-| `CLOUDINARY_API_KEY` | Yes (uploads) | Cloudinary API key |
-| `CLOUDINARY_API_SECRET` | Yes (uploads) | Cloudinary API secret |
-| `CORS_ORIGINS` | No | Allowed CORS origins (default: `http://localhost:3000`) |
-| `PORT` | No | Server port (default: `8080`) |
+|---|---|---|
+| `DATABASE_URL` | Yes | PostgreSQL connection string. |
+| `JWT_SECRET` | Yes | JWT signing secret. |
+| `JWT_ACCESS_TOKEN_TTL` | Yes | Access token expiration time. |
+| `JWT_REFRESH_TOKEN_TTL` | No | Refresh token TTL; currently unused. |
+| `CLOUDINARY_CLOUD_NAME` | Yes (uploads) | Cloudinary cloud name. |
+| `CLOUDINARY_API_KEY` | Yes (uploads) | Cloudinary API key. |
+| `CLOUDINARY_API_SECRET` | Yes (uploads) | Cloudinary API secret. |
+| `CORS_ORIGINS` | No | Allowed CORS origins. |
+| `PORT` | No | Server port; defaults to `8080`. |
+| `MIDTRANS_SERVER_KEY` | If payment enabled | Midtrans server key. |
+| `MIDTRANS_CLIENT_KEY` | If payment enabled | Midtrans client key. |
+| `MIDTRANS_IS_PRODUCTION` | If payment enabled | Midtrans environment setting. |
+
+> Never commit your `.env` file or expose private API credentials.
 
 ---
 
-## 6. API Summary
+## 7. API Summary
 
-Full API documentation: see `docs/API.md`.
+Full API documentation: [docs/API.md](docs/API.md).
 
-**Base URL:** `http://localhost:8080/api`
+**Base URL:**
 
-**Authentication:** `Authorization: Bearer <JWT_TOKEN>`
+```text
+http://localhost:8080/api
+```
 
-**Key endpoint groups:**
+**Authentication:**
 
-| Group | Endpoints | Auth |
-|-------|-----------|------|
+```http
+Authorization: Bearer <JWT_TOKEN>
+```
+
+### Endpoint Groups
+
+| Group | Main Endpoints | Authentication |
+|---|---|---|
 | Health | `GET /test-db` | No |
-| Auth | `POST /auth/register`, `POST /auth/login`, `GET /auth/me` | No/No/Yes |
-| Profile | `GET/PUT/DELETE /profile` | Yes |
-| Business Profiles | `GET/POST/PUT/DELETE /business-profile` | No/Yes/Yes/Yes |
-| Business Info | `POST /business-information` | Yes |
-| Categories | `GET /categories`, `GET /categories/:id` | No |
-| Product Units | `GET /product-units`, `GET /product-units/:id` | No |
-| Products | `GET/POST/PUT/PATCH/DELETE /product` | No/Yes/Yes/Yes/Yes |
-| Orders | `GET/POST/PATCH /orders` | Yes |
-| Order Items | `GET/POST/PATCH/DELETE /orders/:id/items` | Yes |
-| Order Status | `PATCH /orders/:id/status`, `PATCH /orders/:id/cancel` | Yes |
-| Status History | `GET /orders/:id/status-history` | Yes |
-| Stock Movements | `GET/POST /stock-movements` | Yes |
+| Auth | `/auth/register`, `/auth/login`, `/auth/me` | Depends on endpoint |
+| Profile | `/profile` | Yes |
+| Business Profiles | `/business-profile` | Depends on endpoint |
+| Business Information | `/business-information` | Yes |
+| Categories | `/categories` | Depends on endpoint |
+| Product Units | `/product-units` | Depends on endpoint |
+| Products | `/product` | Depends on endpoint |
+| Orders | `/orders` | Yes |
+| Order Items | `/orders/:id/items` | Yes |
+| Order Status | `/orders/:id/status` | Yes |
+| Status History | `/orders/:id/status-history` | Yes |
+| Stock Movements | `/stock-movements` | Yes |
+
+For detailed HTTP methods, request parameters, validation rules, and response examples, refer to [API Documentation](docs/API.md).
 
 ---
 
-## 7. Authentication
+## 8. Authentication
 
-### Flow
+Suplain uses JSON Web Tokens (JWT) for stateless authentication.
 
-1. `POST /api/auth/register` or `POST /api/auth/login`
-2. Password verified with `bcrypt.compare`
-3. JWT access token generated: payload `{ userId, role }`, HS256, TTL from `JWT_ACCESS_TOKEN_TTL`
-4. Token returned in response
+### Authentication Flow
 
-### Token usage
+```mermaid
+sequenceDiagram
+    actor User
+    participant API as Express API
+    participant Auth as Auth Service
+    participant DB as PostgreSQL
 
-- Header: `Authorization: Bearer <token>`
-- Verified on every protected route via `authMiddleware`
-- `req.user` populated with `{ id, role }`
+    User->>API: Submit login credentials
+    API->>Auth: Validate credentials
+    Auth->>DB: Find user account
+    DB-->>Auth: User data
+    Auth->>Auth: Verify password with bcrypt
+    Auth->>Auth: Generate JWT
+    Auth-->>API: Access token
+    API-->>User: Authentication response
+```
 
-### Limitations
+### Token Usage
 
-- No refresh token implementation
-- No token revocation
-- No logout endpoint
-- In-memory rate limiting (single instance only)
+Include the access token in the request header:
+
+```http
+Authorization: Bearer <token>
+```
+
+The authentication middleware verifies the token and attaches the authenticated user information to `req.user`.
+
+### Authorization
+
+Suplain supports two user roles:
+
+| Role | Description |
+|---|---|
+| `owner` | MSME owners who purchase business supplies. |
+| `supplier` | Suppliers who provide products and process orders. |
+
+Role-based middleware protects endpoints according to the user's permissions.
+
+### Current Authentication Limitations
+
+- Access token authentication.
+- No refresh token implementation.
+- No token revocation.
+- No logout endpoint.
+- In-memory rate limiting is limited to a single application instance.
 
 ---
 
-## 8. Database
+## 9. Database
 
-Full database documentation: see `docs/DATABASE.md`.
+Suplain uses PostgreSQL as its primary relational database.
 
-**Key tables:** `users`, `business_profiles`, `business_information`, `categories`, `products`, `product_units`, `orders`, `order_items`, `order_status_histories`, `product_stock_movements`, `notifications`
+### Database Tables
 
-**Migration runner:**
+| Table | Description |
+|---|---|
+| `users` | Stores user accounts and roles. |
+| `business_profiles` | Stores business profile information. |
+| `business_information` | Stores additional business contact and address information. |
+| `categories` | Stores product categories. |
+| `product_units` | Stores product measurement units. |
+| `products` | Stores supplier product catalogs. |
+| `orders` | Stores procurement transactions. |
+| `order_items` | Stores individual products within an order. |
+| `product_stock_movements` | Records product stock changes. |
+| `order_status_histories` | Records order status changes. |
+| `notifications` | Stores application notifications. |
+
+### Database Schema
+
+The following image illustrates the database structure and relationships used by Suplain.
+
+<div align="center">
+  <img
+    src="assets/database-schema.png"
+    alt="Suplain Database Schema"
+    width="100%"
+  />
+  <p><em>Suplain PostgreSQL Database Schema</em></p>
+</div>
+
+> **Note:** Add your database schema image to `assets/database-schema.png` to display it here.
+
+For detailed table definitions, columns, primary keys, foreign keys, and relationships, see [docs/DATABASE.md](docs/DATABASE.md).
+
+### Database Migrations
+
+Suplain uses migration files to manage database schema changes.
+
 ```bash
-npm run migrate:up    # Apply migrations
-npm run migrate:down  # Rollback last migration
+# Apply migrations
+npm run migrate:up
+
+# Rollback the last migration
+npm run migrate:down
 ```
 
 ---
 
-## 9. Known Issues
+## 10. API Workflow
+
+This section illustrates the main procurement workflow between MSME owners and suppliers.
+
+### Procurement Workflow
+
+```mermaid
+flowchart TD
+    A["Owner Login"] --> B["Browse Products"]
+    B --> C["Select Products"]
+    C --> D["Create Order"]
+
+    D --> E["Supplier Receives Order"]
+    E --> F{"Supplier Decision"}
+
+    F -->|Accept| G["Confirm Order"]
+    F -->|Reject| H["Reject Order"]
+
+    G --> I["Process Order"]
+    I --> J["Complete Order"]
+
+    H --> K["Order History"]
+    J --> K
+
+    style A fill:#DDF3EC,color:#183D37
+    style G fill:#075E54,color:#ffffff
+    style J fill:#075E54,color:#ffffff
+    style H fill:#FCE8E6,color:#8B2929
+```
+
+### Main Workflow Steps
+
+1. Owners register and authenticate.
+2. Suppliers manage their business profiles and product catalogs.
+3. Owners browse available products.
+4. Owners create procurement orders.
+5. Suppliers receive and process incoming orders.
+6. Suppliers update order statuses.
+7. Owners monitor their order progress.
+8. Order activities are recorded in order history.
+
+---
+
+## 11. Known Issues
+
+The following issues were identified during the previous project review and should be verified against the current codebase.
 
 | ID | Severity | Description | Location |
-|----|----------|-------------|----------|
-| DB-01 | Critical | `cancelOrderService` sets `status = 'cancelled'` but CHECK constraint does not include it | `src/services/order.service.ts:172`, `migrations/1007_create_orders.up.sql` |
-| DB-02 | Critical | `createBusinessInformationService` passes user ID where business profile ID expected (FK violation) | `src/controllers/business-information.controller.ts:25` |
-| TS-01 | Medium | Broken import in `src/types/express.d.ts` (`./auth.js` instead of `./role.types.js`) | `src/types/express.d.ts` |
-| API-01 | Low | `sendSuccess` returns `succes` (typo) instead of `success` | `src/utils/response.ts:10` |
-| AUTH-01 | Low | `JWT_REFRESH_TOKEN_TTL` configured but no refresh token implementation | `src/config/env.ts` |
-| TXN-01 | Medium | Multi-query services not wrapped in transactions | `order.service.ts`, `stock-movements.service.ts` |
+|---|---|---|---|
+| DB-01 | Critical | `cancelOrderService` sets `status = 'cancelled'`, but the database CHECK constraint does not include it. | `order.service.ts`, orders migration |
+| DB-02 | Critical | Business information service passes a user ID where a business profile ID is expected. | `business-information.controller.ts` |
+| TS-01 | Medium | Incorrect import in `express.d.ts`. | `src/types/express.d.ts` |
+| API-01 | Low | Response helper may return `succes` instead of `success`. | `src/utils/response.ts` |
+| AUTH-01 | Low | Refresh token TTL is configured but refresh token functionality is not implemented. | `src/config/env.ts` |
+| TXN-01 | Medium | Some multi-query services are not wrapped in database transactions. | Order and stock movement services |
+
+> These are previously identified findings, not confirmation that every issue still exists. Verify them before treating them as unresolved.
 
 ---
 
-## 10. Security Considerations
+## 12. Security Considerations
 
-- Passwords: bcrypt with 12 salt rounds
-- SQL: All queries parameterized ($1, $2, ...)
-- Auth: JWT HS256, 15-minute TTL
-- Rate limiting: In-memory per route (not multi-instance safe)
-- File uploads: MIME whitelist (JPEG/PNG/WEBP), 5 MB limit
-- CORS: Configurable via `CORS_ORIGINS`
-- Error disclosure: Generic 500 message, details logged server-side
+Suplain applies several security practices:
 
-**Gaps:**
-- No refresh tokens
-- No token revocation
-- No structured logging
-- In-memory rate limiting (single instance)
-- No HTTPS enforcement in code (deployment-level)
+- **Password Hashing:** Passwords are hashed using bcrypt.
+- **Authentication:** JWT protects authenticated endpoints.
+- **Authorization:** Role-based middleware restricts access.
+- **SQL Injection Protection:** Parameterized SQL queries are used.
+- **Request Validation:** Zod validates incoming request data.
+- **File Upload Validation:** Uploaded images are restricted by file type and size.
+- **Rate Limiting:** API requests are rate-limited.
+- **CORS:** Cross-origin access is configurable.
+- **Error Handling:** Generic error responses prevent unnecessary internal information disclosure.
 
----
+### Security Improvements
 
-## 11. Testing
+The following areas can be improved as the project develops:
 
-No test files exist in the repository.
-
-**Recommended approach:**
-- Unit tests: Vitest with mocked `pool.query`
-- Integration tests: supertest against running Express app
-- Test database: Separate PostgreSQL instance with transaction rollback
-- Critical paths: register -> login -> create order -> add items -> confirm -> complete
+- Refresh token support.
+- Token revocation.
+- Centralized rate limiting for multiple instances.
+- Structured application logging.
+- Database transaction consistency.
+- Production HTTPS configuration.
 
 ---
 
-## 12. Development Conventions
+## 13. Testing
 
-- **Routes** contain only Express route definitions and middleware application
-- **Controllers** parse request, call validation, call service, format response
-- **Services** contain all SQL and business logic
-- **Validations** contain Zod schemas only
-- **Middleware** is reusable across routes
-- **Utils** are pure functions with no Express dependencies
-- Response helpers: `sendSuccess` and `sendError` from `src/utils/response.ts`
+Automated test coverage is not yet documented as part of the current project.
+
+### Recommended Testing Strategy
+
+| Test Type | Recommended Tool | Purpose |
+|---|---|---|
+| Unit Testing | Vitest | Test individual services and utilities. |
+| API Integration | Supertest | Test Express endpoints. |
+| Database Testing | PostgreSQL test database | Verify database operations. |
+| API Manual Testing | Bruno | Test HTTP requests and responses. |
+
+### Important Test Scenarios
+
+- User registration and login.
+- JWT authentication and role authorization.
+- Product creation and updates.
+- Product image uploads.
+- Order creation and item management.
+- Order status transitions.
+- Stock movement records.
+- Request validation and error responses.
 
 ---
 
-## 13. Deployment
+## 14. Development Conventions
+
+The project follows a layered backend structure.
+
+| Directory | Responsibility |
+|---|---|
+| `config/` | Application and external service configuration. |
+| `controllers/` | HTTP request and response handling. |
+| `middleware/` | Authentication, authorization, uploads, and other reusable middleware. |
+| `routes/` | API endpoint definitions. |
+| `services/` | Business logic and database queries. |
+| `types/` | TypeScript type definitions. |
+| `utils/` | Reusable helper functions. |
+| `validations/` | Zod validation schemas. |
+
+### Development Guidelines
+
+- Keep routes focused on endpoint definitions.
+- Keep controllers focused on HTTP handling.
+- Put business logic and SQL queries in services.
+- Keep validation schemas separate from controllers.
+- Use parameterized SQL queries.
+- Reuse common response utilities.
+- Keep environment variables outside the source code.
+- Use TypeScript types consistently.
+
+---
+
+## 15. Deployment
 
 ### Development
 
-```bash
-npm run dev    # tsx watch mode
-```
-
-### Production
+Start the development server:
 
 ```bash
-npm run build  # tsc -> dist/
-npm start      # node dist/index.js
+npm run dev
 ```
 
-**Recommended:**
-- PM2 for process management
-- Nginx as reverse proxy (HTTPS termination)
-- PostgreSQL with `sslmode=require`
-- Redis for rate limiting (if scaling horizontally)
-- Environment-specific secrets in secrets manager
+### Production Build
+
+Compile the TypeScript source:
+
+```bash
+npm run build
+```
+
+Start the production server:
+
+```bash
+npm start
+```
+
+### Production Recommendations
+
+- Use HTTPS for all production API traffic.
+- Keep environment variables in a secure secrets manager.
+- Use managed PostgreSQL with SSL enabled.
+- Configure production CORS origins explicitly.
+- Use centralized rate limiting if running multiple instances.
+- Monitor application errors and database performance.
+- Run database migrations before deploying application changes.
 
 ---
 
-*End of backend README.*
+<div align="center">
+  <p>
+    <strong>Suplain Backend</strong>
+  </p>
+  <p>
+    Simplifying Supplies, Supporting Businesses.
+  </p>
+  <sub>Built to support a more organized procurement experience for MSMEs.</sub>
+</div>
