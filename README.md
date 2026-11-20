@@ -482,7 +482,7 @@ The following image illustrates the database structure and relationships used by
 
 <div align="center">
   <img
-    src="assets/database-schema.png"
+    src="assets/database-schema.svg"
     alt="Suplain Database Schema"
     width="100%"
   />
