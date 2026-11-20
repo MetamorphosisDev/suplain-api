@@ -88,7 +88,22 @@ export const createProduct = async (
   next: NextFunction
 ) => {
   try {
-    const validation = createProductSchema.safeParse(req.body);
+    if (!req.file) {
+      return sendError(res, 400, "Gambar produk wajib diupload.");
+    }
+
+    const image_url = await uploadImage(req.file, "suplain/products");
+
+    const validation = createProductSchema.safeParse({
+      ...req.body,
+      category_id: Number(req.body.category_id),
+      unit_id: Number(req.body.unit_id),
+      price: Number(req.body.price),
+      stock: Number(req.body.stock),
+      minimum_order_quantity: Number(req.body.minimum_order_quantity),
+      is_available: req.body.is_available === "true",
+      image_url,
+    });
 
     if (!validation.success) {
       return sendError(
@@ -98,16 +113,7 @@ export const createProduct = async (
       );
     }
 
-    if (!req.file) {
-      return sendError(res, 400, "Gambar produk wajib diupload.");
-    }
-
-    const image_url = await uploadImage(req.file, "suplain/products");
-
-    const result = await createProductService(req.user!.id, {
-      ...validation.data,
-      image_url,
-    });
+    const result = await createProductService(req.user!.id, validation.data);
 
     return sendSuccess(res, 201, "Produk berhasil ditambahkan.", result);
   } catch (error) {
