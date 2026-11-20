@@ -15,13 +15,14 @@ export const createProductSchema = z.object({
 
   name: z
     .string()
+    .trim()
     .min(1, "Nama produk wajib diisi")
     .max(150, "Nama produk maksimal 150 karakter"),
 
   description: z
     .string()
-    .max(1000, "Deskripsi produk maksimal 1000 karakter")
-    .optional(),
+    .min(1, "Deskripsi wajib diisi")
+    .max(1000, "Deskripsi produk maksimal 1000 karakter"),
 
   price: z
     .number()
@@ -40,8 +41,7 @@ export const createProductSchema = z.object({
 
   image_url: z
     .string()
-    .url("URL gambar produk tidak valid")
-    .optional(),
+    .url("URL gambar produk tidak valid"),
 
   is_available: z
     .boolean()
@@ -57,6 +57,7 @@ export const updateProductStockSchema = z.object({
     .number()
     .min(0, "Stok tidak boleh negatif"),
 });
+
 
 // Types
 export type CreateProductInput = z.infer<

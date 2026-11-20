@@ -1,1 +1,2 @@
 DROP TABLE IF EXISTS order_items;
+DROP SEQUENCE IF EXISTS order_number_seq CASCADE;

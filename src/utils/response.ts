@@ -1,6 +1,6 @@
 import type { Response } from "express"
 
-export const sendSucces = (
+export const sendSuccess = (
   res: Response,
   statusCode: number,
   message: string,
