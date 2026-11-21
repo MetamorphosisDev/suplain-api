@@ -5,6 +5,22 @@ import type {
   UpdateOrderItemInput,
 } from "../validations/order-item.validation.js";
 
+// Calculate order total
+const updateOrderTotal = async (orderId: string) => {
+  await pool.query(
+    `
+    UPDATE orders
+    SET total_price = (
+      SELECT COALESCE(SUM(subtotal), 0)
+      FROM order_items
+      WHERE order_id = $1
+    )
+    WHERE id = $1
+    `,
+    [orderId]
+  );
+};
+
 // Get all order items
 export const getOrderItemsService = async (orderId: string) => {
   const result = await pool.query(
@@ -53,6 +69,13 @@ export const createOrderItemsService = async (
     [orderId, JSON.stringify(data.items)]
   );
 
+  // If no rows were inserted, at least one product code was invalid
+  if (result.rows.length === 0) {
+    return null;
+  }
+
+  await updateOrderTotal(orderId);
+
   return result.rows;
 };
 
@@ -66,8 +89,8 @@ export const updateOrderItemService = async (
     `
     UPDATE order_items oi
     SET
-      quantity = $1,
-      subtotal = ROUND(oi.unit_price * $1)
+      quantity = $1::NUMERIC,
+      subtotal = ROUND(oi.unit_price * $1::NUMERIC)
     FROM orders o
     WHERE oi.id = $2
       AND oi.order_id = o.id
@@ -78,7 +101,13 @@ export const updateOrderItemService = async (
     [data.quantity, orderItemId, buyerId]
   );
 
-  return result.rows[0] ?? null;
+  const orderItem = result.rows[0];
+
+  if (!orderItem) return null;
+
+  await updateOrderTotal(orderItem.order_id);
+
+  return orderItem;
 };
 
 // Delete order item
@@ -99,5 +128,11 @@ export const deleteOrderItemService = async (
     [orderItemId, buyerId]
   );
 
-  return result.rows[0] ?? null;
+  const orderItem = result.rows[0];
+
+  if (!orderItem) return null;
+
+  await updateOrderTotal(orderItem.order_id);
+
+  return orderItem;
 };

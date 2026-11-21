@@ -121,10 +121,10 @@ export const handlePaymentNotificationService = async (
     `
     UPDATE payments
     SET
-      transaction_id = COALESCE($1, transaction_id),
-      payment_status = $2,
-      payment_type = COALESCE($3, payment_type),
-      transaction_status = $4,
+      transaction_id = COALESCE($1::VARCHAR, transaction_id),
+      payment_status = $2::VARCHAR,
+      payment_type = COALESCE($3::VARCHAR, payment_type),
+      transaction_status = $4::VARCHAR,
       paid_at = CASE WHEN $2 = 'paid' THEN COALESCE(paid_at, NOW()) ELSE paid_at END,
       updated_at = NOW()
     WHERE midtrans_order_id = $5

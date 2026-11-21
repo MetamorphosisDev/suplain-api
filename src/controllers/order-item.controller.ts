@@ -66,6 +66,14 @@ export const createOrderItems = async (
       validation.data
     );
 
+    if (items === null) {
+      return sendError(
+        res,
+        400,
+        "Satu atau lebih kode produk tidak valid atau tidak ditemukan."
+      );
+    }
+
     return sendSuccess(res, 201, "Produk berhasil ditambahkan ke pesanan.", items);
   } catch (error) {
     next(error);

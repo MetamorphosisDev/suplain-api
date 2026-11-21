@@ -1,10 +1,13 @@
 
 import type { Request, Response, NextFunction } from "express";
 
+import { pool } from "../config/db.js";
+
 import { createBusinessInformationService } from "../services/business-information.service.js";
 import { createBusinessInformationSchema } from "../validations/business-information.validation.js";
 import { sendSuccess, sendError } from "../utils/response.js";
 
+// Create business information
 export const createBusinessInformation = async (
   req: Request,
   res: Response,
@@ -21,8 +24,28 @@ export const createBusinessInformation = async (
       );
     }
 
+    // Get business profile ID from authenticated user
+    const businessResult = await pool.query(
+      `
+      SELECT id
+      FROM business_profiles
+      WHERE user_id = $1
+      `,
+      [req.user!.id]
+    );
+
+    const business = businessResult.rows[0];
+
+    if (!business) {
+      return sendError(
+        res,
+        404,
+        "Profil usaha tidak ditemukan."
+      );
+    }
+
     const business_information = await createBusinessInformationService(
-      req.user!.id,
+      business.id,
       validation.data
     );
 

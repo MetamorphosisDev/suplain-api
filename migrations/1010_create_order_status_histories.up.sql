@@ -10,7 +10,8 @@ CREATE TABLE order_status_histories (
             'pending',
             'confirmed',
             'rejected',
-            'completed'
+            'completed',
+            'cancelled'
         )),
 
     new_status VARCHAR(20) NOT NULL
@@ -18,7 +19,8 @@ CREATE TABLE order_status_histories (
             'pending',
             'confirmed',
             'rejected',
-            'completed'
+            'completed',
+            'cancelled'
         )),
 
     changed_by UUID

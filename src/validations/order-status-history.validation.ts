@@ -3,7 +3,7 @@ import { z } from "zod";
 
 // Order status
 const orderStatus = z.enum(
-  ["pending", "confirmed", "rejected", "completed"],
+  ["pending", "confirmed", "rejected", "completed", "cancelled"],
   "Status pesanan tidak valid"
 );
 
