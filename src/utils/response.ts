@@ -7,7 +7,7 @@ export const sendSuccess = (
   data: unknown = {}
 ) => {
   return res.status(statusCode).json({
-    succes: true,
+    success: true,
     message,
     data
   })
