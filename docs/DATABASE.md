@@ -51,13 +51,14 @@ erDiagram
     products ||--o{ product_stock_movements : "tracked_in"
     orders ||--o{ product_stock_movements : "triggers"
     users ||--o{ notifications : "receives"
+    orders ||--o{ payments : "has"
 ```
 
 ### Relationships summary
 
 | From | To | Type | FK Column |
 |------|-----|------|-----------|
-| users | business_profiles | 1:N | `business_profiles.user_id` |
+| users | business_profiles | 1:1 | `business_profiles.user_id` |
 | business_profiles | business_information | 1:1 | `business_information.business_id` |
 | users | orders (buyer) | 1:N | `orders.buyer_id` |
 | users | orders (supplier) | 1:N | `orders.supplier_id` |
@@ -70,6 +71,7 @@ erDiagram
 | products | product_stock_movements | 1:N | `product_stock_movements.product_code` |
 | orders | product_stock_movements | 1:N | `product_stock_movements.order_id` |
 | users | notifications | 1:N | `notifications.user_id` |
+| orders | payments | 1:N | `payments.order_id` |
 
 ---
 
@@ -320,12 +322,40 @@ erDiagram
 
 ---
 
+### payments (Migration 1012)
+
+| Field | Type | Constraint | Description |
+|-------|------|------------|-------------|
+| id | BIGINT | PK, NOT NULL, IDENTITY | Surrogate key |
+| order_id | BIGINT | NOT NULL, FK -> orders.id (ON DELETE RESTRICT) | The order this payment belongs to |
+| midtrans_order_id | VARCHAR(50) | NOT NULL, UNIQUE | Midtrans order reference (format: `SUP-{orderId}-{timestamp}`) |
+| transaction_id | VARCHAR(100) | NULLABLE | Midtrans transaction ID (set on notification) |
+| snap_token | TEXT | NULLABLE | Snap token for the payment gateway redirect |
+| redirect_url | TEXT | NULLABLE | URL the client uses to open the payment page |
+| amount | BIGINT | NOT NULL, CHECK > 0 | Payment amount in IDR (snapshot of order total) |
+| payment_status | VARCHAR(20) | NOT NULL, DEFAULT 'pending', CHECK IN ('pending','paid','failed','expired','cancelled','refunded') | Payment lifecycle state |
+| payment_type | VARCHAR(50) | NULLABLE | Payment method (e.g., `qris`, `va_bca`) |
+| transaction_status | VARCHAR(50) | NULLABLE | Raw Midtrans transaction status |
+| paid_at | TIMESTAMPTZ | NULLABLE | Set when payment_status transitions to `paid` |
+| expired_at | TIMESTAMPTZ | NULLABLE | Set when payment_status transitions to `expired` |
+| created_at | TIMESTAMPTZ | NOT NULL, DEFAULT NOW() | |
+| updated_at | TIMESTAMPTZ | NOT NULL, DEFAULT NOW() | |
+
+**Indexes:**
+- PK (id)
+- UNIQUE (midtrans_order_id)
+- FK (order_id)
+
+> **Down migration note:** `1012_create_payment.down.sql` currently drops a table named `payment` (singular) instead of `payments` (plural). The up migration creates `payments`. This is a known bug in the down migration.
+
+---
+
 ## 4. Data Types Conventions
 
 | Use | Type | Notes |
 |-----|------|-------|
 | Surrogate keys (small tables) | SERIAL (INTEGER) | categories, product_units, order_status_histories, notifications |
-| Surrogate keys (large tables) | BIGINT IDENTITY | orders, order_items, product_stock_movements |
+| Surrogate keys (large tables) | BIGINT IDENTITY | orders, order_items, product_stock_movements, payments |
 | Surrogate keys (UUID-based) | UUID DEFAULT gen_random_uuid() | users, business_profiles, business_information |
 | Natural keys | VARCHAR(20) | products.code, orders.order_number |
 | Monetary (IDR, no decimals) | INTEGER | products.price |
@@ -351,6 +381,7 @@ erDiagram
 | categories | name |
 | product_units | abbreviation |
 | order_items | (order_id, product_code) |
+| payments | midtrans_order_id |
 
 ### Check constraints
 
@@ -363,10 +394,12 @@ erDiagram
 | product_stock_movements | movement_type IN ('initial', 'restock', 'adjustment', 'order', 'cancellation') |
 | product_stock_movements | quantity_change != 0 |
 | product_stock_movements | stock_after >= 0 |
+| payments | amount > 0 |
+| payments | payment_status IN ('pending', 'paid', 'failed', 'expired', 'cancelled', 'refunded') |
 
 ### Foreign keys
 
-All FKs use `ON DELETE NO ACTION` (PostgreSQL default). No cascading deletes. All deletions are soft deletes.
+All FKs use `ON DELETE NO ACTION` (PostgreSQL default). No cascading deletes. All deletions are soft deletes. Exception: `payments.order_id` uses `ON DELETE RESTRICT` (cannot delete an order that has payments), `order_items.order_id` uses `ON DELETE CASCADE`, and `order_items.product_code` uses `ON DELETE SET NULL`.
 
 ---
 
@@ -403,6 +436,9 @@ All FKs use `ON DELETE NO ACTION` (PostgreSQL default). No cascading deletes. Al
 | product_stock_movements | FK (order_id) | B-Tree |
 | notifications | PK (id) | Cluster |
 | notifications | FK (user_id) | B-Tree |
+| payments | PK (id) | Cluster |
+| payments | UNIQUE (midtrans_order_id) | Unique B-Tree |
+| payments | FK (order_id) | B-Tree |
 
 ### Recommended additional indexes
 
@@ -413,6 +449,7 @@ All FKs use `ON DELETE NO ACTION` (PostgreSQL default). No cascading deletes. Al
 | `products(is_active, is_available, category_id)` | Catalog listing with filters |
 | `order_status_histories(order_id, created_at DESC)` | Chronological history |
 | `product_stock_movements(product_code, created_at DESC)` | Chronological stock audit |
+| `payments(order_id, created_at DESC)` | Most recent payment per order |
 
 ---
 
@@ -425,6 +462,8 @@ All FKs use `ON DELETE NO ACTION` (PostgreSQL default). No cascading deletes. Al
 | updateOrderStatusService | UPDATE + INSERT (history) | **Not atomic** |
 | cancelOrderService | UPDATE + INSERT (history) | **Not atomic** |
 | createStockMovementService | SELECT + UPDATE + INSERT | **Not atomic (race condition risk)** |
+| createPaymentService | SELECT + INSERT | **Not atomic** |
+| handlePaymentNotificationService | UPDATE payment row | Safe (single UPDATE) |
 
 **Recommendation:** Wrap multi-query operations in `BEGIN`/`COMMIT` blocks.
 
@@ -455,7 +494,9 @@ All FKs use `ON DELETE NO ACTION` (PostgreSQL default). No cascading deletes. Al
 | `1010_create_product_stock_movements.up.sql` | Create product_stock_movements |
 | `1010_create_product_stock_movements.down.sql` | Drop product_stock_movements |
 | `1011_create_notifications.up.sql` | Create notifications |
-| `1011_create_notifications.down.sql` | Drop notifications |
+| `1011_create_notificatons.down.sql` | Drop notifications |
+| `1012_create_payment.up.sql` | Create payments table (Midtrans) |
+| `1012_create_payment.down.sql` | Drop payments table (bug: drops `payment` not `payments`) |
 
 **Execution:**
 ```bash
@@ -498,6 +539,22 @@ npm run migrate:down
 **Problem:** Table exists but no API/service code.
 
 **Fix:** Implement notification API or remove table.
+
+### PAY-01 (Low): payments down migration drops wrong table name
+
+**File:** `migrations/1012_create_payment.down.sql`
+
+**Problem:** Contains `DROP TABLE IF EXISTS payment;` but the up migration creates a table named `payments` (plural). Running this down migration will silently drop nothing.
+
+**Fix:** Change to `DROP TABLE IF EXISTS payments;`.
+
+### Gap: payment service not transaction-wrapped
+
+**Service:** `payment.service.ts`
+
+**Problem:** `createPaymentService` performs two separate queries (SELECT existing + INSERT) without an explicit transaction, so two concurrent requests could both create a pending payment.
+
+**Fix:** Wrap in `BEGIN`/`COMMIT` or add a race-safe `INSERT ... ON CONFLICT` pattern.
 
 ---
 

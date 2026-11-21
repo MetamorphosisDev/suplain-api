@@ -53,6 +53,7 @@ The Suplain backend is a REST API for a digital platform connecting SME owners w
 | Rate Limiting | express-rate-limit | 8.x |
 | Migrations | node-pg-migrate | 9.x |
 | Dev Runner | tsx | 4.x |
+| Payment Gateway | midtrans-client | 1.x |
 
 ---
 
@@ -64,7 +65,8 @@ suplain_api/
 │   ├── index.ts                  # Express app entry point, middleware setup
 │   ├── config/
 │   │   ├── db.ts                 # PostgreSQL pool
-│   │   └── env.ts                # Environment variable parsing
+│   │   ├── env.ts                # Environment variable parsing
+│   │   └── midtrans.ts           # Midtrans Snap client initialization
 │   ├── middleware/
 │   │   ├── auth.ts               # JWT verification, role authorization
 │   │   ├── rate-limit.ts         # express-rate-limit configuration
@@ -78,49 +80,51 @@ suplain_api/
 │   │   ├── profile.routes.ts
 │   │   ├── business-profiles.routes.ts
 │   │   ├── business-information.routes.ts
-│   │   ├── categories.routes.ts
-│   │   ├── product-units.routes.ts
-│   │   ├── products.routes.ts
-│   │   ├── orders.routes.ts
-│   │   ├── order-items.routes.ts
-│   │   ├── order-status.routes.ts
-│   │   └── stock-movements.routes.ts
+│   │   ├── category.routes.ts
+│   │   ├── product-unit.routes.ts
+│   │   ├── product.routes.ts
+│   │   ├── order.routes.ts
+│   │   ├── order-item.routes.ts
+│   │   ├── order-status-history.routes.ts
+│   │   ├── product-stock-movement.routes.ts
+│   │   └── payment.routes.ts     # Payment gateway routes
 │   ├── controllers/
 │   │   ├── auth.controller.ts
 │   │   ├── profile.controller.ts
 │   │   ├── business-profiles.controller.ts
 │   │   ├── business-information.controller.ts
-│   │   ├── categories.controller.ts
-│   │   ├── product-units.controller.ts
-│   │   ├── products.controller.ts
-│   │   ├── orders.controller.ts
-│   │   ├── order-items.controller.ts
-│   │   ├── order-status.controller.ts
-│   │   └── stock-movements.controller.ts
+│   │   ├── category.controller.ts
+│   │   ├── product-unit.controller.ts
+│   │   ├── product.controller.ts
+│   │   ├── order.controller.ts
+│   │   ├── order-item.controller.ts
+│   │   ├── order-status-history.controller.ts
+│   │   ├── product-stock-movement.ts # (no .controller suffix)
+│   │   └── payment.controller.ts # Payment gateway controller
 │   ├── services/
 │   │   ├── auth.service.ts
 │   │   ├── profile.service.ts
 │   │   ├── business-profiles.service.ts
 │   │   ├── business-information.service.ts
-│   │   ├── categories.service.ts
-│   │   ├── product-units.service.ts
-│   │   ├── products.service.ts
+│   │   ├── category.service.ts
+│   │   ├── product-unit.service.ts
+│   │   ├── product.service.ts
 │   │   ├── order.service.ts
-│   │   ├── order-items.service.ts
-│   │   ├── order-status.service.ts
-│   │   └── stock-movements.service.ts
+│   │   ├── order-item.service.ts
+│   │   ├── order-status-history.service.ts
+│   │   ├── product-stock-movement.service.ts
+│   │   └── payment.service.ts    # Midtrans transaction logic
 │   ├── validations/
 │   │   ├── auth.validation.ts
 │   │   ├── profile.validation.ts
 │   │   ├── business-profile.validation.ts
 │   │   ├── business-information.validation.ts
-│   │   ├── categories.validation.ts
-│   │   ├── product-unit.validation.ts
 │   │   ├── product.validation.ts
 │   │   ├── order.validation.ts
 │   │   ├── order-item.validation.ts
-│   │   ├── order-status.validation.ts
-│   │   └── stock-movement.validation.ts
+│   │   ├── order-status-history.validation.ts
+│   │   ├── product-stock-movement.validation.ts
+│   │   └── payment.validation.ts # Zod schemas for payment
 │   ├── types/
 │   │   ├── express.d.ts          # req.user typing
 │   │   └── role.types.ts         # UserRole type
@@ -128,30 +132,37 @@ suplain_api/
 │       ├── cloudinary-upload.js  # Cloudinary upload helper
 │       ├── jwt.ts                # JWT token generation
 │       ├── password.ts           # bcrypt hash/compare
-│       └── response.ts           # sendSuccess/sendError
+│       ├── response.ts           # sendSuccess/sendError
+│       └── midtrans-sign.ts      # Midtrans SHA-512 signature verification
 ├── migrations/
-│   ├── 901_create_users.up.sql
-│   ├── 901_create_users.down.sql
+│   ├── 901_enable_pgcrypto.up.sql
+│   ├── 901_enable_pgcrypto.down.sql
+│   ├── 902_create_set_updated_at_function.up.sql
+│   ├── 902_create_set_updated_at_function.down.sql
+│   ├── 1001_create_users.up.sql
+│   ├── 1001_create_users.down.sql
 │   ├── 1002_create_business_profiles.up.sql
 │   ├── 1002_create_business_profiles.down.sql
 │   ├── 1003_create_business_information.up.sql
 │   ├── 1003_create_business_information.down.sql
 │   ├── 1004_create_categories.up.sql
 │   ├── 1004_create_categories.down.sql
-│   ├── 1005_create_products.up.sql
-│   ├── 1005_create_products.down.sql
-│   ├── 1006_create_product_units.up.sql
-│   ├── 1006_create_product_units.down.sql
+│   ├── 1005_create_product_units.up.sql
+│   ├── 1005_create_product_units.down.sql
+│   ├── 1006_create_products.up.sql
+│   ├── 1006_create_products.down.sql
 │   ├── 1007_create_orders.up.sql
 │   ├── 1007_create_orders.down.sql
 │   ├── 1008_create_order_items.up.sql
 │   ├── 1008_create_order_items.down.sql
-│   ├── 1009_create_order_status_histories.up.sql
-│   ├── 1009_create_order_status_histories.down.sql
-│   ├── 1010_create_product_stock_movements.up.sql
-│   ├── 1010_create_product_stock_movements.down.sql
+│   ├── 1009_create_product_stock_movements.up.sql
+│   ├── 1009_create_product_stock_movements.down.sql
+│   ├── 1010_create_order_status_histories.up.sql
+│   ├── 1010_create_order_status_histories.down.sql
 │   ├── 1011_create_notifications.up.sql
-│   └── 1011_create_notifications.down.sql
+│   ├── 1011_create_notificatons.down.sql
+│   ├── 1012_create_payment.up.sql
+│   └── 1012_create_payment.down.sql
 ├── scripts/
 │   └── migrate.ts                # Migration runner
 ├── docs/
@@ -225,6 +236,9 @@ npm start              # Run compiled output
 | `CLOUDINARY_API_SECRET` | Yes (uploads) | Cloudinary API secret |
 | `CORS_ORIGINS` | No | Allowed CORS origins (default: `http://localhost:3000`) |
 | `PORT` | No | Server port (default: `8080`) |
+| `MIDTRANS_IS_PRODUCTION` | Yes (payments) | `true`/`false` sandbox toggle |
+| `MIDTRANS_SERVER_KEY` | Yes (payments) | Midtrans server key |
+| `MIDTRANS_CLIENT_KEY` | Yes (payments) | Midtrans client key |
 
 ---
 
@@ -253,6 +267,8 @@ Full API documentation: see `docs/API.md`.
 | Order Status | `PATCH /orders/:id/status`, `PATCH /orders/:id/cancel` | Yes |
 | Status History | `GET /orders/:id/status-history` | Yes |
 | Stock Movements | `GET/POST /stock-movements` | Yes |
+| Payments | `POST /payments/:orderId`, `GET /payments/:orderId` | Yes (owner) |
+| Midtrans Webhook | `POST /payments/notification` | No (signature verified) |
 
 ---
 
@@ -284,13 +300,15 @@ Full API documentation: see `docs/API.md`.
 
 Full database documentation: see `docs/DATABASE.md`.
 
-**Key tables:** `users`, `business_profiles`, `business_information`, `categories`, `products`, `product_units`, `orders`, `order_items`, `order_status_histories`, `product_stock_movements`, `notifications`
+**Key tables:** `users`, `business_profiles`, `business_information`, `categories`, `products`, `product_units`, `orders`, `order_items`, `order_status_histories`, `product_stock_movements`, `notifications`, `payments`
 
 **Migration runner:**
 ```bash
 npm run migrate:up    # Apply migrations
 npm run migrate:down  # Rollback last migration
 ```
+
+**Payment gateway:** Midtrans Snap (see `docs/API.md` section on Payments and `docs/DATABASE.md` for the `payments` table).
 
 ---
 
@@ -316,6 +334,7 @@ npm run migrate:down  # Rollback last migration
 - File uploads: MIME whitelist (JPEG/PNG/WEBP), 5 MB limit
 - CORS: Configurable via `CORS_ORIGINS`
 - Error disclosure: Generic 500 message, details logged server-side
+- Payment: Midtrans signature verified with SHA-512 + `crypto.timingSafeEqual`
 
 **Gaps:**
 - No refresh tokens
