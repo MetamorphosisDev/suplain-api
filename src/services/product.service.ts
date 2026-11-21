@@ -1,11 +1,13 @@
 
 import { pool } from "../config/db.js";
-import type { CreateProductInput } from "../validations/product.validation.js";
-import type { UpdateProductInput } from "../validations/product.validation.js";
+import type {
+  CreateProductInput,
+  UpdateProductInput,
+} from "../validations/product.validation.js";
 
+// Get all available products (Owner)
 export const getAllProductService = async () => {
-  const result = await pool.query(
-    `
+  const result = await pool.query(`
     SELECT
       code,
       supplier_id,
@@ -23,12 +25,43 @@ export const getAllProductService = async () => {
     WHERE is_active = TRUE
       AND is_available = TRUE
     ORDER BY created_at DESC
+  `);
+
+  return result.rows;
+};
+
+// Get products by supplier (Owner)
+export const getAllProductByBusinessProfilesOwnerService = async (
+  businessId: string
+) => {
+  const result = await pool.query(
     `
+    SELECT
+      code,
+      supplier_id,
+      category_id,
+      unit_id,
+      name,
+      description,
+      price,
+      stock,
+      minimum_order_quantity,
+      image_url,
+      created_at,
+      updated_at
+    FROM products
+    WHERE supplier_id = $1
+      AND is_active = TRUE
+      AND is_available = TRUE
+    ORDER BY created_at DESC
+    `,
+    [businessId]
   );
 
   return result.rows;
 };
 
+// Get product by ID
 export const getProductByIdService = async (code: string) => {
   const result = await pool.query(
     `
@@ -56,7 +89,10 @@ export const getProductByIdService = async (code: string) => {
   return result.rows[0] ?? null;
 };
 
-export const getProductByCategoryService = async (categoryId: string) => {
+// Get products by category
+export const getProductByCategoryService = async (
+  categoryId: string
+) => {
   const result = await pool.query(
     `
     SELECT
@@ -84,7 +120,39 @@ export const getProductByCategoryService = async (categoryId: string) => {
   return result.rows;
 };
 
-//Suplier
+// Get all supplier products
+export const getAllProductByBusinessProfilesSupplierService = async (
+  businessId: string
+) => {
+  const result = await pool.query(
+    `
+    SELECT
+      code,
+      supplier_id,
+      category_id,
+      unit_id,
+      name,
+      description,
+      price,
+      stock,
+      minimum_order_quantity,
+      image_url,
+      is_available,
+      created_at,
+      updated_at
+    FROM products
+    WHERE supplier_id = $1
+      AND is_active = TRUE
+    ORDER BY created_at DESC
+    `,
+    [businessId]
+  );
+
+  return result.rows;
+};
+
+// Suplier
+// Create product
 export const createProductService = async (
   supplierId: string,
   data: CreateProductInput
@@ -115,7 +183,7 @@ export const createProductService = async (
       data.price,
       data.stock,
       data.minimum_order_quantity,
-      data.image_url ?? null,
+      data.image_url,
       data.is_available,
     ]
   );
@@ -123,6 +191,7 @@ export const createProductService = async (
   return result.rows[0] ?? null;
 };
 
+// Update product
 export const updateProductService = async (
   code: string,
   supplierId: string,
@@ -140,7 +209,8 @@ export const updateProductService = async (
       stock = COALESCE($6, stock),
       minimum_order_quantity = COALESCE($7, minimum_order_quantity),
       image_url = COALESCE($8, image_url),
-      is_available = COALESCE($9, is_available)
+      is_available = COALESCE($9, is_available),
+      updated_at = NOW()
     WHERE code = $10
       AND supplier_id = $11
       AND is_active = TRUE
@@ -164,6 +234,7 @@ export const updateProductService = async (
   return result.rows[0] ?? null;
 };
 
+// Update product stock
 export const updateProductStockService = async (
   code: string,
   supplierId: string,
@@ -172,7 +243,9 @@ export const updateProductStockService = async (
   const result = await pool.query(
     `
     UPDATE products
-    SET stock = $1
+    SET
+      stock = $1,
+      updated_at = NOW()
     WHERE code = $2
       AND supplier_id = $3
       AND is_active = TRUE
@@ -184,6 +257,7 @@ export const updateProductStockService = async (
   return result.rows[0] ?? null;
 };
 
+// Delete product (Soft Delete)
 export const deleteProductService = async (
   code: string,
   supplierId: string
@@ -191,7 +265,9 @@ export const deleteProductService = async (
   const result = await pool.query(
     `
     UPDATE products
-    SET is_active = FALSE
+    SET
+      is_active = FALSE,
+      updated_at = NOW()
     WHERE code = $1
       AND supplier_id = $2
       AND is_active = TRUE
