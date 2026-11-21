@@ -1,4 +1,3 @@
-
 CREATE TABLE business_profiles (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
 
@@ -27,10 +26,15 @@ CREATE TABLE business_profiles (
     province VARCHAR(100) NOT NULL DEFAULT 'Jawa Barat',
     postal_code VARCHAR(10),
 
-    -- Informasi operasional
+    -- Informasi Operasional
     operating_days VARCHAR(100),
     opening_time TIME,
     closing_time TIME,
+
+    -- Informasi Rekening Bank
+    bank_name VARCHAR(50),
+    bank_account_number VARCHAR(50),
+    bank_account_holder VARCHAR(150),
 
     is_verified BOOLEAN NOT NULL DEFAULT FALSE,
     is_active BOOLEAN NOT NULL DEFAULT TRUE,
