@@ -7,7 +7,7 @@ import {
   updateOrderStatus,
   updateOrderNotes,
   cancelOrder,
-} from "../controllers/order.controller.js";;
+} from "../controllers/order.controller.js";
 import { authorize } from "../middleware/role.middleware.js";
 
 const router = Router();

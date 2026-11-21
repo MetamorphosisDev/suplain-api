@@ -1,6 +1,8 @@
+
 import { pool } from "../config/db.js";
 import type { CreateBusinessInformationInput } from "../validations/business-information.validation.js";
 
+// Create business information
 export const createBusinessInformationService = async (
   businessId: string,
   data: CreateBusinessInformationInput
@@ -28,7 +30,7 @@ export const createBusinessInformationService = async (
       data.established_year,
       data.average_monthly_revenue,
       data.employee_count,
-      data.business_goals
+      data.business_goals,
     ]
   );
 

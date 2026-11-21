@@ -1,5 +1,11 @@
 
 import { pool } from "../config/db.js";
+
+import {
+  createNotificationService,
+} from "./notification.service.js";
+import { createOrderStatusHistoryService } from "./order-status-history.service.js";
+
 import type {
   CreateOrderInput,
   UpdateOrderNotesInput,
@@ -99,15 +105,27 @@ export const createOrderService = async (
     INSERT INTO orders (
       buyer_id,
       supplier_id,
+      total_price,
       notes
     )
-    VALUES ($1, $2, $3)
+    VALUES ($1, $2, 0, $3)
     RETURNING *
     `,
     [buyerId, data.supplier_id, data.notes ?? null]
   );
 
-  return result.rows[0];
+  const order = result.rows[0];
+
+  // Notify supplier
+  await createNotificationService(
+    order.supplier_id,
+    "Pesanan Baru",
+    "Kamu menerima pesanan baru dari pemilik UMKM.",
+    "new_order",
+    order.id
+  );
+
+  return order;
 };
 
 // Update order status by supplier
@@ -137,7 +155,52 @@ export const updateOrderStatusService = async (
     [status, orderId, supplierId]
   );
 
-  return result.rows[0] ?? null;
+  const order = result.rows[0];
+
+  if (!order) return null;
+
+  // Record status history
+  await createOrderStatusHistoryService(
+    supplierId,
+    {
+      order_id: Number(order.id),
+      previous_status: "pending",
+      new_status: status,
+    }
+  );
+
+  // Notify buyer based on order status
+  if (status === "confirmed") {
+    await createNotificationService(
+      order.buyer_id,
+      "Pesanan Dikonfirmasi",
+      "Supplier telah mengonfirmasi pesanan kamu.",
+      "order_confirmed",
+      order.id
+    );
+  }
+
+  if (status === "rejected") {
+    await createNotificationService(
+      order.buyer_id,
+      "Pesanan Ditolak",
+      "Maaf, supplier menolak pesanan kamu.",
+      "order_rejected",
+      order.id
+    );
+  }
+
+  if (status === "completed") {
+    await createNotificationService(
+      order.buyer_id,
+      "Pesanan Selesai",
+      "Pesanan kamu telah diselesaikan oleh supplier.",
+      "order_completed",
+      order.id
+    );
+  }
+
+  return order;
 };
 
 // Update order notes by buyer
@@ -169,7 +232,9 @@ export const cancelOrderService = async (
   const result = await pool.query(
     `
     UPDATE orders
-    SET status = 'cancelled'
+    SET
+      status = 'cancelled',
+      updated_at = NOW()
     WHERE id = $1
       AND buyer_id = $2
       AND status = 'pending'
@@ -178,5 +243,28 @@ export const cancelOrderService = async (
     [orderId, buyerId]
   );
 
-  return result.rows[0] ?? null;
+  const order = result.rows[0];
+
+  if (!order) return null;
+
+  // Record status history
+  await createOrderStatusHistoryService(
+    buyerId,
+    {
+      order_id: Number(order.id),
+      previous_status: "pending",
+      new_status: "cancelled",
+    }
+  );
+
+  // Notify supplier
+  await createNotificationService(
+    order.supplier_id,
+    "Pesanan Dibatalkan",
+    "Owner telah membatalkan pesanan.",
+    "order_cancelled",
+    order.id
+  );
+
+  return order;
 };

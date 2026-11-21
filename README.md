@@ -97,52 +97,117 @@ The project does not use microservices, an ORM, or a separate repository layer. 
 | Image Storage | Cloudinary | 2.x |
 | Rate Limiting | express-rate-limit | 8.x |
 | Migrations | node-pg-migrate | 9.x |
-| Development Runner | tsx | 4.x |
+| Dev Runner | tsx | 4.x |
+| Payment Gateway | midtrans-client | 1.x |
 
 ---
 
 ## 3. Project Structure
 
-```text
-suplain-api/
-├── .github/
-│   └── workflows/
-│       └── ci.yml
-├── assets/
-│   ├── imagelogo-suplain.png
-│   └── database-schema.png
-├── docs/
-│   ├── BRAND.md
-│   ├── API.md
-│   ├── DATABASE.md
-│   ├── DOCUMENT.md
-│   ├── api-docs.md
-│   ├── backend-docs.md
-│   └── database-docs.md
+```
+suplain_api/
+├── src/
+│   ├── index.ts                  # Express app entry point, middleware setup
+│   ├── config/
+│   │   ├── db.ts                 # PostgreSQL pool
+│   │   ├── env.ts                # Environment variable parsing
+│   │   └── midtrans.ts           # Midtrans Snap client initialization
+│   ├── middleware/
+│   │   ├── auth.ts               # JWT verification, role authorization
+│   │   ├── rate-limit.ts         # express-rate-limit configuration
+│   │   ├── upload.ts             # Multer file upload
+│   │   └── settings/
+│   │       ├── error.middleware.ts
+│   │       └── not-found.middleware.ts
+│   ├── routes/
+│   │   ├── _index.routes.ts      # Route registration hub
+│   │   ├── auth.routes.ts
+│   │   ├── profile.routes.ts
+│   │   ├── business-profiles.routes.ts
+│   │   ├── business-information.routes.ts
+│   │   ├── category.routes.ts
+│   │   ├── product-unit.routes.ts
+│   │   ├── product.routes.ts
+│   │   ├── order.routes.ts
+│   │   ├── order-item.routes.ts
+│   │   ├── order-status-history.routes.ts
+│   │   ├── product-stock-movement.routes.ts
+│   │   └── payment.routes.ts     # Payment gateway routes
+│   ├── controllers/
+│   │   ├── auth.controller.ts
+│   │   ├── profile.controller.ts
+│   │   ├── business-profiles.controller.ts
+│   │   ├── business-information.controller.ts
+│   │   ├── category.controller.ts
+│   │   ├── product-unit.controller.ts
+│   │   ├── product.controller.ts
+│   │   ├── order.controller.ts
+│   │   ├── order-item.controller.ts
+│   │   ├── order-status-history.controller.ts
+│   │   ├── product-stock-movement.ts # (no .controller suffix)
+│   │   └── payment.controller.ts # Payment gateway controller
+│   ├── services/
+│   │   ├── auth.service.ts
+│   │   ├── profile.service.ts
+│   │   ├── business-profiles.service.ts
+│   │   ├── business-information.service.ts
+│   │   ├── category.service.ts
+│   │   ├── product-unit.service.ts
+│   │   ├── product.service.ts
+│   │   ├── order.service.ts
+│   │   ├── order-item.service.ts
+│   │   ├── order-status-history.service.ts
+│   │   ├── product-stock-movement.service.ts
+│   │   └── payment.service.ts    # Midtrans transaction logic
+│   ├── validations/
+│   │   ├── auth.validation.ts
+│   │   ├── profile.validation.ts
+│   │   ├── business-profile.validation.ts
+│   │   ├── business-information.validation.ts
+│   │   ├── product.validation.ts
+│   │   ├── order.validation.ts
+│   │   ├── order-item.validation.ts
+│   │   ├── order-status-history.validation.ts
+│   │   ├── product-stock-movement.validation.ts
+│   │   └── payment.validation.ts # Zod schemas for payment
+│   ├── types/
+│   │   ├── express.d.ts          # req.user typing
+│   │   └── role.types.ts         # UserRole type
+│   └── utils/
+│       ├── cloudinary-upload.js  # Cloudinary upload helper
+│       ├── jwt.ts                # JWT token generation
+│       ├── password.ts           # bcrypt hash/compare
+│       ├── response.ts           # sendSuccess/sendError
+│       └── midtrans-sign.ts      # Midtrans SHA-512 signature verification
 ├── migrations/
-│   ├── 901_create_users.up.sql
-│   ├── 901_create_users.down.sql
+│   ├── 901_enable_pgcrypto.up.sql
+│   ├── 901_enable_pgcrypto.down.sql
+│   ├── 902_create_set_updated_at_function.up.sql
+│   ├── 902_create_set_updated_at_function.down.sql
+│   ├── 1001_create_users.up.sql
+│   ├── 1001_create_users.down.sql
 │   ├── 1002_create_business_profiles.up.sql
 │   ├── 1002_create_business_profiles.down.sql
 │   ├── 1003_create_business_information.up.sql
 │   ├── 1003_create_business_information.down.sql
 │   ├── 1004_create_categories.up.sql
 │   ├── 1004_create_categories.down.sql
-│   ├── 1005_create_products.up.sql
-│   ├── 1005_create_products.down.sql
-│   ├── 1006_create_product_units.up.sql
-│   ├── 1006_create_product_units.down.sql
+│   ├── 1005_create_product_units.up.sql
+│   ├── 1005_create_product_units.down.sql
+│   ├── 1006_create_products.up.sql
+│   ├── 1006_create_products.down.sql
 │   ├── 1007_create_orders.up.sql
 │   ├── 1007_create_orders.down.sql
 │   ├── 1008_create_order_items.up.sql
 │   ├── 1008_create_order_items.down.sql
-│   ├── 1009_create_order_status_histories.up.sql
-│   ├── 1009_create_order_status_histories.down.sql
-│   ├── 1010_create_product_stock_movements.up.sql
-│   ├── 1010_create_product_stock_movements.down.sql
+│   ├── 1009_create_product_stock_movements.up.sql
+│   ├── 1009_create_product_stock_movements.down.sql
+│   ├── 1010_create_order_status_histories.up.sql
+│   ├── 1010_create_order_status_histories.down.sql
 │   ├── 1011_create_notifications.up.sql
-│   └── 1011_create_notifications.down.sql
-├── notes/
+│   ├── 1011_create_notificatons.down.sql
+│   ├── 1012_create_payment.up.sql
+│   └── 1012_create_payment.down.sql
 ├── scripts/
 │   └── migrate.ts
 ├── src/
@@ -347,18 +412,18 @@ npm start
 
 | Variable | Required | Description |
 |---|---|---|
-| `DATABASE_URL` | Yes | PostgreSQL connection string. |
-| `JWT_SECRET` | Yes | JWT signing secret. |
-| `JWT_ACCESS_TOKEN_TTL` | Yes | Access token expiration time. |
-| `JWT_REFRESH_TOKEN_TTL` | No | Refresh token TTL; currently unused. |
-| `CLOUDINARY_CLOUD_NAME` | Yes (uploads) | Cloudinary cloud name. |
-| `CLOUDINARY_API_KEY` | Yes (uploads) | Cloudinary API key. |
-| `CLOUDINARY_API_SECRET` | Yes (uploads) | Cloudinary API secret. |
-| `CORS_ORIGINS` | No | Allowed CORS origins. |
-| `PORT` | No | Server port; defaults to `8080`. |
-| `MIDTRANS_SERVER_KEY` | If payment enabled | Midtrans server key. |
-| `MIDTRANS_CLIENT_KEY` | If payment enabled | Midtrans client key. |
-| `MIDTRANS_IS_PRODUCTION` | If payment enabled | Midtrans environment setting. |
+| `DATABASE_URL` | Yes | PostgreSQL connection string |
+| `JWT_SECRET` | Yes | JWT signing secret (min 256 bits) |
+| `JWT_ACCESS_TOKEN_TTL` | Yes | Access token expiration (e.g., `15m`) |
+| `JWT_REFRESH_TOKEN_TTL` | No | Refresh token TTL (currently unused) |
+| `CLOUDINARY_CLOUD_NAME` | Yes (uploads) | Cloudinary cloud name |
+| `CLOUDINARY_API_KEY` | Yes (uploads) | Cloudinary API key |
+| `CLOUDINARY_API_SECRET` | Yes (uploads) | Cloudinary API secret |
+| `CORS_ORIGINS` | No | Allowed CORS origins (default: `http://localhost:3000`) |
+| `PORT` | No | Server port (default: `8080`) |
+| `MIDTRANS_IS_PRODUCTION` | Yes (payments) | `true`/`false` sandbox toggle |
+| `MIDTRANS_SERVER_KEY` | Yes (payments) | Midtrans server key |
+| `MIDTRANS_CLIENT_KEY` | Yes (payments) | Midtrans client key |
 
 > Never commit your `.env` file or expose private API credentials.
 
@@ -385,18 +450,20 @@ Authorization: Bearer <JWT_TOKEN>
 | Group | Main Endpoints | Authentication |
 |---|---|---|
 | Health | `GET /test-db` | No |
-| Auth | `/auth/register`, `/auth/login`, `/auth/me` | Depends on endpoint |
-| Profile | `/profile` | Yes |
-| Business Profiles | `/business-profile` | Depends on endpoint |
-| Business Information | `/business-information` | Yes |
-| Categories | `/categories` | Depends on endpoint |
-| Product Units | `/product-units` | Depends on endpoint |
-| Products | `/product` | Depends on endpoint |
-| Orders | `/orders` | Yes |
-| Order Items | `/orders/:id/items` | Yes |
-| Order Status | `/orders/:id/status` | Yes |
-| Status History | `/orders/:id/status-history` | Yes |
-| Stock Movements | `/stock-movements` | Yes |
+| Auth | `POST /auth/register`, `POST /auth/login`, `GET /auth/me` | No/No/Yes |
+| Profile | `GET/PUT/DELETE /profile` | Yes |
+| Business Profiles | `GET/POST/PUT/DELETE /business-profile` | No/Yes/Yes/Yes |
+| Business Info | `POST /business-information` | Yes |
+| Categories | `GET /categories`, `GET /categories/:id` | No |
+| Product Units | `GET /product-units`, `GET /product-units/:id` | No |
+| Products | `GET/POST/PUT/PATCH/DELETE /product` | No/Yes/Yes/Yes/Yes |
+| Orders | `GET/POST/PATCH /orders` | Yes |
+| Order Items | `GET/POST/PATCH/DELETE /orders/:id/items` | Yes |
+| Order Status | `PATCH /orders/:id/status`, `PATCH /orders/:id/cancel` | Yes |
+| Status History | `GET /orders/:id/status-history` | Yes |
+| Stock Movements | `GET/POST /stock-movements` | Yes |
+| Payments | `POST /payments/:orderId`, `GET /payments/:orderId` | Yes (owner) |
+| Midtrans Webhook | `POST /payments/notification` | No (signature verified) |
 
 For detailed HTTP methods, request parameters, validation rules, and response examples, refer to [API Documentation](docs/API.md).
 
@@ -475,6 +542,7 @@ Suplain uses PostgreSQL as its primary relational database.
 | `product_stock_movements` | Records product stock changes. |
 | `order_status_histories` | Records order status changes. |
 | `notifications` | Stores application notifications. |
+| `payments` | Stores Midtrans payment transactions. |
 
 ### Database Schema
 
@@ -489,8 +557,6 @@ The following image illustrates the database structure and relationships used by
   <p><em>Suplain PostgreSQL Database Schema</em></p>
 </div>
 
-> **Note:** Add your database schema image to `assets/database-schema.png` to display it here.
-
 For detailed table definitions, columns, primary keys, foreign keys, and relationships, see [docs/DATABASE.md](docs/DATABASE.md).
 
 ### Database Migrations
@@ -504,6 +570,8 @@ npm run migrate:up
 # Rollback the last migration
 npm run migrate:down
 ```
+
+**Payment gateway:** Midtrans Snap (see `docs/API.md` section on Payments and `docs/DATABASE.md` for the `payments` table).
 
 ---
 
@@ -570,6 +638,15 @@ The following issues were identified during the previous project review and shou
 ## 12. Security Considerations
 
 Suplain applies several security practices:
+
+- Passwords: bcrypt with 12 salt rounds
+- SQL: All queries parameterized ($1, $2, ...)
+- Auth: JWT HS256, 15-minute TTL
+- Rate limiting: In-memory per route (not multi-instance safe)
+- File uploads: MIME whitelist (JPEG/PNG/WEBP), 5 MB limit
+- CORS: Configurable via `CORS_ORIGINS`
+- Error disclosure: Generic 500 message, details logged server-side
+- Payment: Midtrans signature verified with SHA-512 + `crypto.timingSafeEqual`
 
 - **Password Hashing:** Passwords are hashed using bcrypt.
 - **Authentication:** JWT protects authenticated endpoints.

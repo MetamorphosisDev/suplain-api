@@ -26,9 +26,9 @@ export const getProductUnitsById = async (
     const id = req.params.id;
 
     const result = await getProductUnitsByIdService(String(id));
-    if (!result) sendError(res, 404, "Detail product units tidak ditemukan")
+    if (!result) return sendError(res, 404, "Detail product units tidak ditemukan")
 
-    sendSuccess(res, 200, "Berhasil mengambil detail prodct units", result)
+    sendSuccess(res, 200, "Berhasil mengambil detail product units", result)
   } catch (error) {
     next(error)
   }

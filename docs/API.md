@@ -51,6 +51,7 @@ Client HTTP request -> Express route -> Middleware (auth, role, rate limit, uplo
 | File upload | multer | Multipart form parsing (memory storage) |
 | File storage | Cloudinary | Image storage and delivery |
 | Rate limiting | express-rate-limit | Per-route request rate limiting |
+| Payment gateway | midtrans-client | Midtrans Snap transaction creation and notification handling |
 | Migration runner | node-pg-migrate + custom script | Database migration execution |
 | TypeScript runner | tsx | Development execution without compilation |
 
@@ -80,6 +81,9 @@ Client HTTP request -> Express route -> Middleware (auth, role, rate limit, uplo
 | `CLOUDINARY_API_KEY` | Cloudinary API key | Yes (for uploads) |
 | `CLOUDINARY_API_SECRET` | Cloudinary API secret | Yes (for uploads) |
 | `CORS_ORIGINS` | Allowed CORS origins | No |
+| `MIDTRANS_IS_PRODUCTION` | Midtrans production/sandbox toggle | No |
+| `MIDTRANS_SERVER_KEY` | Midtrans server key (signing) | Yes (payments) |
+| `MIDTRANS_CLIENT_KEY` | Midtrans client key (Snap) | Yes (payments) |
 
 > `JWT_REFRESH_TOKEN_TTL` is defined but **no refresh token implementation exists** in the codebase.
 
@@ -258,6 +262,9 @@ sequenceDiagram
 | `GET /stock-movements` | Yes | supplier |
 | `GET /stock-movements/:productCode` | Yes | supplier (own product) |
 | `POST /stock-movements` | Yes | supplier |
+| `POST /payments/:orderId` | Yes | owner |
+| `GET /payments/:orderId` | Yes | owner |
+| `POST /payments/notification` | No (signature) | - |
 
 ---
 
@@ -999,6 +1006,146 @@ Behavior: Computes `stock_after = stock_before + quantity_change`. Rejects if `s
 
 ---
 
+### Payments
+
+Payment endpoints are protected by `authorize("owner")`. The Midtrans webhook is registered at the root level (`POST /api/payments/notification`) and is not behind the global auth middleware; instead, it verifies the signature using the Midtrans server key.
+
+#### POST /api/payments/:orderId
+
+| Property | Value |
+|----------|-------|
+| Authentication | Yes |
+| Role | owner |
+| Purpose | Create a Midtrans Snap transaction for the given order |
+
+**Request path parameters:**
+- `orderId`: BIGINT, the `orders.id`
+
+**Preconditions:**
+- The order must exist and belong to the authenticated user (buyer)
+- The order status must be `confirmed` (checked by service)
+- No existing payment with status `pending` for the same order
+
+**Response 201:**
+```json
+{
+  "success": true,
+  "message": "Pembayaran berhasil dibuat.",
+  "data": {
+    "id": 1,
+    "order_id": 1,
+    "midtrans_order_id": "SUP-1-1737459600000",
+    "transaction_id": null,
+    "snap_token": "AbCdEf...token",
+    "redirect_url": "https://sandbox.midtrans.com/snap/...",
+    "amount": 150000,
+    "payment_status": "pending",
+    "payment_type": null,
+    "transaction_status": null,
+    "paid_at": null,
+    "created_at": "2026-11-21T08:00:00.000Z",
+    "updated_at": "2026-11-21T08:00:00.000Z"
+  }
+}
+```
+
+**Status codes:** 201, 400 (invalid order ID / order not found / not confirmed / duplicate pending payment), 401, 403, 500
+
+> **Idempotency note:** If a `pending` payment already exists for the order, the service returns the existing payment record instead of creating a new one (HTTP 201 with the same record).
+
+---
+
+#### GET /api/payments/:orderId
+
+| Property | Value |
+|----------|-------|
+| Authentication | Yes |
+| Role | owner |
+| Purpose | Retrieve the most recent payment record for the given order |
+
+**Response 200:**
+```json
+{
+  "success": true,
+  "message": "Data pembayaran berhasil diambil.",
+  "data": {
+    "id": 1,
+    "order_id": 1,
+    "midtrans_order_id": "SUP-1-1737459600000",
+    "transaction_id": "TRX173745961234",
+    "snap_token": "AbCdEf...token",
+    "redirect_url": "https://sandbox.midtrans.com/snap/...",
+    "amount": 150000,
+    "payment_status": "paid",
+    "payment_type": "qris",
+    "transaction_status": "settlement",
+    "paid_at": "2026-11-21T08:05:00.000Z",
+    "created_at": "2026-11-21T08:00:00.000Z",
+    "updated_at": "2026-11-21T08:05:00.000Z"
+  }
+}
+```
+
+**Status codes:** 200, 400 (invalid order ID), 404 (payment not found), 401, 403
+
+---
+
+#### POST /api/payments/notification (Midtrans Webhook)
+
+| Property | Value |
+|----------|-------|
+| Authentication | No (signature verified) |
+| Purpose | Receive and process Midtrans asynchronous payment notifications |
+
+**Request:**
+```json
+{
+  "order_id": "SUP-1-1737459600000",
+  "status_code": "200",
+  "gross_amount": "150000",
+  "signature_key": "a1b2c3...hex",
+  "transaction_id": "TRX173745961234",
+  "transaction_status": "settlement",
+  "payment_type": "qris",
+  "fraud_status": "accept",
+  "settlement_time": "2026-11-21T08:05:00+07:00",
+  "transaction_time": "2026-11-21T08:05:00+07:00",
+  "expiry_time": "2026-11-21T09:05:00+07:00"
+}
+```
+
+**Signature verification:** The service recomputes `SHA512(order_id + status_code + gross_amount + MIDTRANS_SERVER_KEY)` and compares it to `signature_key` using `crypto.timingSafeEqual`. If the signature does not match, the request is rejected with a 500 error.
+
+**Status mapping:**
+
+| `transaction_status` | `payment_status` |
+|---|---|
+| `settlement` | `paid` |
+| `capture` | `paid` (if `fraud_status === "accept"`), else `pending` |
+| `pending` | `pending` |
+| `deny` | `failed` |
+| `expire` | `expired` |
+| `cancel` | `cancelled` |
+| `refund` / `partial_refund` | `refunded` |
+
+**Response 200:**
+```json
+{
+  "success": true,
+  "message": "Notifikasi pembayaran berhasil diproses.",
+  "data": {
+    "id": 1,
+    "payment_status": "paid",
+    "transaction_id": "TRX173745961234",
+    "transaction_status": "settlement"
+  }
+}
+```
+
+**Status codes:** 200, 400 (invalid notification / amount mismatch), 404 (payment not found), 500 (invalid signature)
+
+---
+
 ## 8. Request Parameters and Validation
 
 ### Validation library
@@ -1016,12 +1163,15 @@ Zod 4 for all request body validation. Schemas in `src/validations/`.
 | `updateOrderStatusSchema` | status: confirmed/rejected/completed |
 | `createOrderItemsSchema` | product_code: 1-20, quantity: positive, max 3 decimals |
 | `createStockMovementSchema` | movement_type: enum, quantity_change: non-zero, max 3 decimals |
+| `paymentOrderIdSchema` | orderId: positive integer (coerced from path param) |
+| `midtransNotificationSchema` | order_id, status_code, gross_amount, signature_key: required; transaction_status, payment_type, fraud_status: optional |
 
 ### Path parameters
 
 - `:code` - product code (VARCHAR(20))
 - `:id` - order ID (BIGINT) or business profile ID (UUID)
 - `:itemId` - order item ID (BIGINT)
+- `:orderId` - order ID (BIGINT) for payment endpoints
 
 ---
 
@@ -1158,6 +1308,26 @@ sequenceDiagram
     API-->>C: 200 {movement}
 ```
 
+### Payment
+
+```mermaid
+sequenceDiagram
+    participant C as Owner
+    participant API as Express API
+    participant MID as Midtrans
+    participant DB as PostgreSQL
+    C->>API: POST /payments/:orderId
+    API->>DB: SELECT orders (status=confirmed)
+    API->>MID: snap.createTransaction
+    MID-->>API: {token, redirect_url}
+    API->>DB: INSERT payments
+    API-->>C: 201 {payment}
+    MID->>API: POST /payments/notification
+    API->>API: verifyMidtransSignature
+    API->>DB: UPDATE payments
+    API-->>MID: 200
+```
+
 ---
 
 ## 15. API Security
@@ -1172,6 +1342,7 @@ sequenceDiagram
 | Rate limiting | Implemented (in-memory) |
 | File upload security | Implemented (MIME whitelist) |
 | CORS | Configurable |
+| Payment signature verification | Implemented (SHA-512 + timingSafeEqual) |
 | Refresh tokens | NOT implemented |
 | Token revocation | NOT implemented |
 | Structured logging | NOT implemented |
@@ -1244,6 +1415,7 @@ curl -X POST http://localhost:8080/api/orders \
 | Bug DB-01 documented | Verified |
 | Bug DB-02 documented | Verified |
 | Bug API-01 documented | Verified |
+| Payments section documented | Verified |
 
 ---
 

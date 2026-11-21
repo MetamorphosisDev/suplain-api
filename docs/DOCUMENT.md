@@ -21,7 +21,7 @@ The system supports two primary actor roles:
 
 The API is organized as a layered monolith with clear separation between routes, middleware, controllers, validation schemas, services, and database access. All database operations use parameterized queries against a single PostgreSQL instance. File uploads are handled via Cloudinary. Authentication is stateless JWT-based.
 
-The system currently has no payment module, no real-time notification infrastructure, and no pagination. These are documented gaps, not hidden features.
+The system currently has no real-time notification infrastructure, no pagination, and no multi-instance support. These are documented gaps. Payment integration via Midtrans is implemented in the current codebase.
 
 ### 2. Product Vision and Objectives
 
@@ -62,6 +62,7 @@ Both roles share access to public catalog endpoints (categories, product units, 
 5. **Order fulfillment** — Supplier updates status via `PATCH /orders/:id/status`. Valid transitions: `pending → confirmed`, `pending → rejected`, `confirmed → completed`.
 6. **Stock management** — Supplier records stock movements via `POST /stock-movements`. Product stock updated atomically within the same request (no explicit transaction).
 7. **Order cancellation** — Owner cancels pending orders via `PATCH /orders/:id/cancel`. **Bug: sets `status = 'cancelled'` which violates the CHECK constraint.**
+8. **Payment** — Owner creates a Midtrans payment via `POST /payments/:orderId` for a confirmed order. The Midtrans webhook `POST /payments/notification` updates the payment status asynchronously.
 
 ### 5. Functional Requirements
 
@@ -104,6 +105,9 @@ Both roles share access to public catalog endpoints (categories, product units, 
 | FR-STOCK-001 | List stock movements | supplier | Must | View stock audit trail |
 | FR-STOCK-002 | Get movements by product | supplier | Should | Filter by product |
 | FR-STOCK-003 | Create stock movement | supplier | Should | Record stock change |
+| FR-PAY-001 | Create payment | owner | Must | Create Midtrans payment for confirmed order |
+| FR-PAY-002 | Get payment | owner | Must | Retrieve payment status for an order |
+| FR-PAY-003 | Payment notification | system | Must | Process Midtrans webhook callback |
 
 ### 6. Non-Functional Requirements
 
@@ -153,9 +157,9 @@ Both roles share access to public catalog endpoints (categories, product units, 
 - Order creation and item management
 - Order status transitions
 - Stock movement recording
+- Payment gateway (Midtrans Snap, notification webhook)
 
 **Future (not implemented):**
-- Payment integration
 - Refresh token / token revocation
 - Pagination on list endpoints
 - Real-time notifications (WebSocket)
@@ -299,7 +303,36 @@ stateDiagram-v2
 
 ### 15. Payment State Machine
 
-**Not implemented.** No payment module exists in the codebase. `docs/BRAND.md` does not specify payment as a confirmed requirement. Payment is documented as a future feature.
+Payment status is tracked in the `payments` table and is independent of order status. The Midtrans webhook maps its transaction status to internal payment statuses.
+
+```mermaid
+stateDiagram-v2
+    [*] --> pending: Payment created (Snap)
+    pending --> paid: settlement / capture (fraud=accept)
+    pending --> failed: deny
+    pending --> expired: expire
+    pending --> cancelled: cancel
+    paid --> refunded: refund / partial_refund
+    paid --> [*]
+    failed --> [*]
+    expired --> [*]
+    cancelled --> [*]
+    refunded --> [*]
+```
+
+**Status mapping from Midtrans:**
+
+| Midtrans `transaction_status` | Internal `payment_status` |
+|---|---|
+| `settlement` | `paid` |
+| `capture` | `paid` (if `fraud_status == "accept"`), else `pending` |
+| `pending` | `pending` |
+| `deny` | `failed` |
+| `expire` | `expired` |
+| `cancel` | `cancelled` |
+| `refund` / `partial_refund` | `refunded` |
+
+**Signature verification:** All Midtrans notifications are verified via SHA-512 signature using the `MIDTRANS_SERVER_KEY` environment variable, with a constant-time comparison to prevent timing attacks.
 
 ### 16. Exception and Edge Case Analysis
 
@@ -347,12 +380,13 @@ The database uses a relational model with PostgreSQL. Design decisions:
 | `order_status_histories` | Order status audit trail | 1009 |
 | `product_stock_movements` | Stock audit trail | 1010 |
 | `notifications` | (Migration exists; no API/service code) | 1011 |
+| `payments` | Midtrans payment records | 1012 |
 
 **Rejected entities:**
 - `roles` — not needed; `users.role` (VARCHAR) is sufficient for two-role system
 - `customer_profiles` — no separate entity; owner users are identified by `users.id`
 - `carts` — not implemented; orders are created directly
-- `transactions` — no payment module
+- `payment_attempts` — a single `payments` row per order is sufficient; no separate attempts table needed
 
 ### 19. Entity Relationship Diagram
 
@@ -371,6 +405,7 @@ erDiagram
     orders ||--o{ order_status_histories : "has_history"
     products ||--o{ product_stock_movements : "tracked_in"
     orders ||--o{ product_stock_movements : "triggers"
+    orders ||--o{ payments : "has"
 
     users {
         uuid id PK
@@ -509,6 +544,22 @@ erDiagram
         string body
         boolean is_read
         timestamp created_at
+    }
+
+    payments {
+        bigint id PK
+        bigint order_id FK
+        string midtrans_order_id UK
+        string transaction_id
+        string snap_token
+        string redirect_url
+        bigint amount
+        string payment_status
+        string payment_type
+        string transaction_status
+        timestamp paid_at
+        timestamp created_at
+        timestamp updated_at
     }
 ```
 
@@ -681,6 +732,27 @@ erDiagram
 
 > No API endpoint or service code exists for notifications. This table is partially implemented.
 
+**payments (Migration 1012)**
+
+| Field | Type | Constraint | Description |
+|-------|------|------------|-------------|
+| id | BIGINT | PK, NOT NULL, IDENTITY | Surrogate key |
+| order_id | BIGINT | NOT NULL, FK → orders.id (ON DELETE RESTRICT) | The order this payment belongs to |
+| midtrans_order_id | VARCHAR(50) | NOT NULL, UNIQUE | Midtrans order reference (format: `SUP-{orderId}-{timestamp}`) |
+| transaction_id | VARCHAR(100) | NULLABLE | Midtrans transaction ID |
+| snap_token | TEXT | NULLABLE | Snap token for payment gateway |
+| redirect_url | TEXT | NULLABLE | URL for payment page |
+| amount | BIGINT | NOT NULL, CHECK > 0 | Payment amount in IDR |
+| payment_status | VARCHAR(20) | NOT NULL, DEFAULT 'pending', CHECK IN ('pending','paid','failed','expired','cancelled','refunded') | Payment lifecycle state |
+| payment_type | VARCHAR(50) | NULLABLE | Payment method |
+| transaction_status | VARCHAR(50) | NULLABLE | Raw Midtrans status |
+| paid_at | TIMESTAMPTZ | NULLABLE | Set on payment success |
+| expired_at | TIMESTAMPTZ | NULLABLE | Set on expiry |
+| created_at | TIMESTAMPTZ | NOT NULL, DEFAULT NOW() | |
+| updated_at | TIMESTAMPTZ | NOT NULL, DEFAULT NOW() | |
+
+> **Down migration bug:** `1012_create_payment.down.sql` drops a table named `payment` instead of `payments`.
+
 ### 21. Relationship Analysis
 
 | Relationship | Type | Implementation |
@@ -698,11 +770,13 @@ erDiagram
 | products → product_stock_movements | 1:N | `product_stock_movements.product_code` FK |
 | orders → product_stock_movements | 1:N (optional) | `product_stock_movements.order_id` FK |
 | users → notifications | 1:N | `notifications.user_id` FK |
+| orders → payments | 1:N | `payments.order_id` FK (ON DELETE RESTRICT) |
 
 **Referential actions:**
 - All FKs use default `ON DELETE NO ACTION` (PostgreSQL default)
 - `order_items.product_code` is nullable to preserve historical items when products are soft-deleted
 - No cascading deletes; all deletions are soft deletes (`is_active = FALSE`)
+- **Exception:** `payments.order_id` uses `ON DELETE RESTRICT` — an order cannot be deleted while payment records exist
 
 ### 22. Database Normalization
 
@@ -1147,13 +1221,14 @@ src/
 | profile | User profile CRUD | `profile.routes.ts`, `profile.controller.ts`, `profile.service.ts` |
 | business-profiles | Supplier business profile CRUD | `business-profiles.routes.ts`, `business-profiles.controller.ts` |
 | business-information | Extended business details | `business-information.routes.ts`, `business-information.controller.ts` |
-| categories | Product category listing | `categories.routes.ts`, `categories.controller.ts` |
-| product-units | Measurement unit listing | `product-units.routes.ts`, `product-units.controller.ts` |
-| products | Product catalog CRUD + stock | `products.routes.ts`, `products.controller.ts` |
-| orders | Order creation and status | `orders.routes.ts`, `orders.controller.ts`, `order.service.ts` |
-| order-items | Order line items | `order-items.routes.ts`, `order-items.controller.ts`, `order-items.service.ts` |
-| order-status | Status history and transitions | `order-status.routes.ts`, `order-status.controller.ts`, `order-status.service.ts` |
-| stock-movements | Stock audit trail | `stock-movements.routes.ts`, `stock-movements.controller.ts`, `stock-movements.service.ts` |
+| categories | Product category listing | `category.routes.ts`, `category.controller.ts`, `category.service.ts` |
+| product-units | Measurement unit listing | `product-unit.routes.ts`, `product-unit.controller.ts`, `product-unit.service.ts` |
+| products | Product catalog CRUD + stock | `product.routes.ts`, `product.controller.ts`, `product.service.ts` |
+| orders | Order creation and status | `order.routes.ts`, `order.controller.ts`, `order.service.ts` |
+| order-items | Order line items | `order-item.routes.ts`, `order-item.controller.ts`, `order-item.service.ts` |
+| order-status | Status history and transitions | `order-status-history.routes.ts`, `order-status-history.controller.ts`, `order-status-history.service.ts` |
+| stock-movements | Stock audit trail | `product-stock-movement.routes.ts`, `product-stock-movement.ts` (controller, no `.controller` suffix), `product-stock-movement.service.ts` |
+| payments | Midtrans payment gateway | `payment.routes.ts`, `payment.controller.ts`, `payment.service.ts`, `config/midtrans.ts`, `utils/midtrans-sign.ts` |
 
 ### 32. Folder Structure
 
@@ -1236,6 +1311,9 @@ See `docs/API.md` section 7 for complete endpoint documentation with request/res
 | GET | `/api/stock-movements` | Yes | supplier | List stock movements |
 | GET | `/api/stock-movements/:productCode` | Yes | supplier | Movements by product |
 | POST | `/api/stock-movements` | Yes | supplier | Create stock movement |
+| POST | `/api/payments/:orderId` | Yes | owner | Create Midtrans payment |
+| GET | `/api/payments/:orderId` | Yes | owner | Get payment status |
+| POST | `/api/payments/notification` | No | system | Midtrans webhook (signature verified) |
 
 ### 35. API Request and Response Examples
 
@@ -1261,6 +1339,8 @@ All request bodies are validated with Zod 4 schemas defined in `src/validations/
 | `updateOrderStatusSchema` | status: 'confirmed'/'rejected'/'completed' |
 | `createOrderItemsSchema` | items[].product_code: 1-20 chars, items[].quantity: positive, max 3 decimals |
 | `createStockMovementSchema` | movement_type: enum, quantity_change: non-zero, max 3 decimals |
+| `paymentOrderIdSchema` | orderId: positive integer (coerced from path param) |
+| `midtransNotificationSchema` | order_id, status_code, gross_amount, signature_key: required; transaction_status, payment_type, fraud_status: optional |
 
 ### 37. Error Handling
 
@@ -1967,12 +2047,20 @@ The selected palette (Direction C — Warm Professional) maintains consistency a
 
 ### 63. Payment Security
 
-**Not applicable.** No payment module exists. When implementing payments in the future:
-- Use PCI-compliant payment gateway (e.g., Midtrans for Indonesian market)
-- Never store raw card data
-- Use tokenized payment references
-- Implement webhook verification for payment callbacks
-- Add payment state to order state machine (pending_payment, paid, payment_failed)
+**Implemented.** Payment integration uses Midtrans Snap via the `midtrans-client` package.
+
+**Signature verification:**
+- Midtrans webhook requests are verified using `crypto.timingSafeEqual` comparing a recomputed SHA-512 hash: `SHA512(order_id + status_code + gross_amount + MIDTRANS_SERVER_KEY)` against the received `signature_key`.
+- Constant-time comparison prevents timing attacks.
+
+**Key security measures in place:**
+- Midtrans server key is stored in environment variables (`MIDTRANS_SERVER_KEY`, `MIDTRANS_CLIENT_KEY`).
+- Client key is sent only to the Flutter frontend for Snap UI initialization; server key stays on the backend.
+- No card data, no raw payment credentials are ever stored.
+- The `payments` table stores only references (`midtrans_order_id`, `transaction_id`) and status — not financial data.
+- Payment creation requires JWT authentication with `owner` role.
+
+**Gap:** Webhook URL (`POST /api/payments/notification`) has no IP allow-listing. While signature verification mitigates spoofing, additional hardening (Midtrans IP restriction) could be added in production.
 
 ### 64. Performance Strategy
 
@@ -2282,11 +2370,13 @@ Stock Movements (depends on products, orders)
 | Cloudinary dependency: upload failures | Low | Medium | Add retry logic, fallback to local storage |
 | No backup automation: data loss risk | Medium | Critical | Implement automated pg_dump + retention |
 | Single point of failure: no HA | Medium | High | Implement load balancer + multiple instances |
+| Payment: concurrent duplicate pending payments | Low | Medium | Wrap `createPaymentService` in transaction or use `ON CONFLICT` |
+| Payment: no webhook IP allow-list | Low | Low | Add Midtrans IP restriction in firewall/proxy config |
+| Payment: down migration drops wrong table name | Low | Medium | Fix `1012_create_payment.down.sql` to drop `payments` |
 
 ### 75. Future Development Opportunities
 
 **Product features:**
-- Payment integration (Midtrans/Stripe)
 - Delivery tracking with map integration
 - Multi-currency support (for cross-border suppliers)
 - Product reviews and ratings
@@ -2688,6 +2778,41 @@ Stock Movements (depends on products, orders)
 
 ---
 
+### ADR-019: Midtrans Snap Payment Gateway
+
+**Context:** The application requires a payment gateway for orders. Midtrans (a PCI-compliant Indonesian payment service provider) was selected via its Snap integration.
+
+**Decision:** Use Midtrans Snap via the `midtrans-client` package. Payment flow:
+1. `POST /api/payments/:orderId` — owner creates a payment record and retrieves a Snap token.
+2. Frontend opens Midtrans Snap with the token for customer checkout.
+3. Midtrans sends async webhook `POST /api/payments/notification` with signature verification.
+4. Service verifies SHA-512 signature with `crypto.timingSafeEqual`, then updates payment status mapping Midtrans transaction status to internal `payment_status`.
+
+**Alternatives considered:**
+- Xendit: Alternative Indonesian payment gateway; rejected due to existing Midtrans commitment.
+- Manual bank transfer recording: No gateway needed but requires manual verification; rejected for MVP digitization goal.
+- Stripe: Limited Indonesia support; rejected for local payment method coverage.
+
+**Rationale:**
+- PCI-compliant; no card data touches backend.
+- Snap token approach keeps payment UI on Midtrans-hosted page.
+- Signature verification prevents spoofed webhook callbacks.
+- Environment variables isolate sandbox vs production keys.
+
+**Advantages:**
+- Fast time-to-market (no card-integrity compliance burden on backend).
+- Multiple Indonesian payment methods (QRIS, VA, e-wallet) out of the box.
+- Decoupled from order state machine — payment status tracked independently.
+
+**Disadvantages / Risks:**
+- Webhook URL publicly reachable (mitigated by SHA-512 signature verification).
+- No IP allow-listing on webhook endpoint (future hardening).
+- `createPaymentService` not wrapped in an explicit transaction — concurrent duplicate pending payments possible (gap documented).
+
+**Confidence:** High (based on actual committed implementation `3d8388d`).
+
+---
+
 ## CROSS-DOMAIN CONSISTENCY AUDIT
 
 ### Check 1: Functional Requirements ↔ API Endpoints
@@ -2731,6 +2856,9 @@ Stock Movements (depends on products, orders)
 | FR-STOCK-001 | `GET /stock-movements` | ✅ |
 | FR-STOCK-002 | `GET /stock-movements/:productCode` | ✅ |
 | FR-STOCK-003 | `POST /stock-movements` | ✅ |
+| FR-PAY-001 | `POST /payments/:orderId` | ✅ |
+| FR-PAY-002 | `GET /payments/:orderId` | ✅ |
+| FR-PAY-003 | `POST /payments/notification` (webhook) | ✅ |
 
 ### Check 2: Database Entities ↔ Business Entities
 
@@ -2747,6 +2875,7 @@ Stock Movements (depends on products, orders)
 | Order Status History | `order_status_histories` | ✅ |
 | Stock Movement | `product_stock_movements` | ✅ |
 | Notification | `notifications` | ⚠️ (no API/service code) |
+| Payment | `payments` | ✅ |
 
 ### Check 3: API Operations ↔ Actor Permissions
 
@@ -2938,7 +3067,7 @@ if (!businessProfileId) {
 | Part VI | UI/UX and Visual Brand System |
 | Part VII | Security, Performance, and Operations |
 | Part VIII | Development and Implementation Roadmap |
-| ADRs | 18 Architecture Decision Records |
+| ADRs | 19 Architecture Decision Records |
 | Consistency Audit | 10 cross-domain checks |
 | Critical Bugs | 5 documented bugs (DB-01, DB-02, TS-01, API-01, AUTH-01) |
 | Final Review | Independent verification of all sections |

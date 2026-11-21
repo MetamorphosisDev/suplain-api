@@ -20,7 +20,8 @@ CREATE TABLE orders (
             'pending',
             'confirmed',
             'rejected',
-            'completed'
+            'completed',
+            'cancelled'
         )),
 
     -- Informasi harga
