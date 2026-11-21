@@ -7,14 +7,10 @@ import {
   handlePaymentNotificationService,
 } from "../services/payment.service.js";
 
-import {
-  paymentOrderIdSchema,
-  midtransNotificationSchema,
-} from "../validations/payment.validation.js";
-
+import { paymentOrderIdSchema } from "../validations/payment.validation.js";
 import { sendSuccess, sendError } from "../utils/response.js";
 
-// Create payment
+// CREATE PAYMENT
 export const createPayment = async (
   req: Request,
   res: Response,
@@ -24,11 +20,7 @@ export const createPayment = async (
     const validation = paymentOrderIdSchema.safeParse(req.params);
 
     if (!validation.success) {
-      return sendError(
-        res,
-        400,
-        validation.error.issues[0]?.message ?? "ID pesanan tidak valid."
-      );
+      return sendError(res, 400, "ID pesanan tidak valid.");
     }
 
     const result = await createPaymentService(
@@ -36,18 +28,13 @@ export const createPayment = async (
       req.user!.id
     );
 
-    return sendSuccess(
-      res,
-      201,
-      "Pembayaran berhasil dibuat.",
-      result
-    );
+    return sendSuccess(res, 201, "Pembayaran QRIS berhasil dibuat.", result);
   } catch (error) {
     next(error);
   }
 };
 
-// Get payment by order ID
+// GET PAYMENT
 export const getPaymentByOrder = async (
   req: Request,
   res: Response,
@@ -57,11 +44,7 @@ export const getPaymentByOrder = async (
     const validation = paymentOrderIdSchema.safeParse(req.params);
 
     if (!validation.success) {
-      return sendError(
-        res,
-        400,
-        validation.error.issues[0]?.message ?? "ID pesanan tidak valid."
-      );
+      return sendError(res, 400, "ID pesanan tidak valid.");
     }
 
     const result = await getPaymentByOrderService(
@@ -69,37 +52,20 @@ export const getPaymentByOrder = async (
       req.user!.id
     );
 
-    return sendSuccess(
-      res,
-      200,
-      "Data pembayaran berhasil diambil.",
-      result
-    );
+    return sendSuccess(res, 200, "Data pembayaran berhasil diambil.", result);
   } catch (error) {
     next(error);
   }
 };
 
-// Midtrans notification
+// MIDTRANS NOTIFICATION
 export const midtransNotification = async (
   req: Request,
   res: Response,
   next: NextFunction
 ) => {
   try {
-    const validation = midtransNotificationSchema.safeParse(req.body);
-
-    if (!validation.success) {
-      return sendError(
-        res,
-        400,
-        validation.error.issues[0]?.message ?? "Notifikasi tidak valid."
-      );
-    }
-
-    const result = await handlePaymentNotificationService(
-      validation.data
-    );
+    const result = await handlePaymentNotificationService(req.body);
 
     return sendSuccess(
       res,
