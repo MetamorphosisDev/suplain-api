@@ -17,4 +17,8 @@ export const env = {
   CORS_ORIGINS: (process.env.CORS_ORIGINS ?? "http://localhost:3000")
     .split(",")
     .map((origin) => origin.trim()),
+
+  MIDTRANS_IS_PRODUCTION: process.env.MIDTRANS_IS_PRODUCTION === "true",
+  MIDTRANS_SERVER_KEY: process.env.MIDTRANS_SERVER_KEY ?? "",
+  MIDTRANS_CLIENT_KEY: process.env.MIDTRANS_CLIENT_KEY ?? "",
 };
