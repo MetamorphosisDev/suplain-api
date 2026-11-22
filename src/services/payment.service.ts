@@ -3,11 +3,11 @@ import { pool } from "../config/db.js";
 import { snap, midtransTransaction } from "../config/midtrans.js";
 
 // CREATE PAYMENT
+
 export const createPaymentService = async (
   orderId: number,
   buyerId: string
 ) => {
-  // Cek pesanan
   const order = await pool.query(
     `
     SELECT id, total_price, status
@@ -19,10 +19,7 @@ export const createPaymentService = async (
 
   const data = order.rows[0];
 
-  if (!data) {
-    throw new Error("Pesanan tidak ditemukan.");
-  }
-
+  if (!data) throw new Error("Pesanan tidak ditemukan.");
   if (data.status !== "confirmed") {
     throw new Error("Pesanan belum dikonfirmasi supplier.");
   }
@@ -33,7 +30,6 @@ export const createPaymentService = async (
     throw new Error("Nominal pembayaran tidak valid.");
   }
 
-  // Cek pembayaran sebelumnya
   const existing = await pool.query(
     "SELECT * FROM payments WHERE order_id = $1",
     [orderId]
@@ -49,7 +45,6 @@ export const createPaymentService = async (
     return payment;
   }
 
-  // Buat transaksi QRIS Midtrans
   const midtransOrderId = `SUPLAIN-${orderId}-${Date.now()}`;
 
   const transaction = await snap.createTransaction({
@@ -57,10 +52,21 @@ export const createPaymentService = async (
       order_id: midtransOrderId,
       gross_amount: amount,
     },
-    enabled_payments: ["qris"],
+    enabled_payments: [
+      "gopay",
+      "shopeepay",
+      "bank_transfer",
+      "qris",
+      "permata_va",
+      "bca_va",
+      "bni_va",
+      "bri_va",
+      "other_va",
+      "indomaret",
+      "alfamart"
+    ],
   } as any);
 
-  // Simpan pembayaran
   const result = await pool.query(
     `
     INSERT INTO payments (
@@ -95,7 +101,7 @@ export const createPaymentService = async (
   return result.rows[0];
 };
 
-// GET PAYMENT BY ORDER
+// GET PAYMENT
 export const getPaymentByOrderService = async (
   orderId: number,
   userId: string
@@ -128,26 +134,24 @@ export const handlePaymentNotificationService = async (
     throw new Error("Order ID Midtrans tidak valid.");
   }
 
-  // Cek status transaksi ke Midtrans
-  const transaction = await midtransTransaction.status(orderId);
+  const transaction = await midtransTransaction.transaction.status(orderId);
 
-  let paymentStatus: string;
+  let status: string;
 
   if (transaction.transaction_status === "settlement") {
-    paymentStatus = "paid";
+    status = "paid";
   } else if (transaction.transaction_status === "pending") {
-    paymentStatus = "pending";
+    status = "pending";
   } else if (transaction.transaction_status === "expire") {
-    paymentStatus = "expired";
+    status = "expired";
   } else if (
     ["deny", "cancel", "failure"].includes(transaction.transaction_status)
   ) {
-    paymentStatus = "rejected";
+    status = "rejected";
   } else {
     return transaction;
   }
 
-  // Update status pembayaran
   const result = await pool.query(
     `
     UPDATE payments
@@ -156,22 +160,22 @@ export const handlePaymentNotificationService = async (
         WHEN payment_status = 'paid' THEN 'paid'
         ELSE $1
       END,
-      transaction_id = $2,
+      transaction_id = COALESCE($2, transaction_id),
       updated_at = NOW()
     WHERE midtrans_order_id = $3
       AND amount = $4
     RETURNING *
     `,
     [
-      paymentStatus,
-      transaction.transaction_id,
+      status,
+      transaction.transaction_id ?? null,
       orderId,
       Number(transaction.gross_amount),
     ]
   );
 
   if (!result.rows[0]) {
-    throw new Error("Data pembayaran tidak ditemukan atau nominal tidak sesuai.");
+    throw new Error("Pembayaran tidak ditemukan atau nominal tidak sesuai.");
   }
 
   return result.rows[0];
