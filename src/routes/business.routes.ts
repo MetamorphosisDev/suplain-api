@@ -15,21 +15,19 @@ import { uploadImage } from "../middleware/upload.middleware.js";
 import { authorize } from "../middleware/role.middleware.js";
 import { rateLimitAcces } from "../middleware/settings/rate-limit.middleware.js";
 
-// Business profile routes — mounted at /business-profile
-const businessProfilesRouter = Router();
+const router = Router();
 
 const businessImageFields = uploadImage.fields([
   { name: "business_logo", maxCount: 1 },
   { name: "business_image", maxCount: 1 },
 ]);
 
-// Public routes
-businessProfilesRouter.get("/home", getHomeProfile);
-businessProfilesRouter.get("/", getAllBusinessProfiles);
-businessProfilesRouter.get("/:id", getBusinessProfileById);
+// Business profiles
+router.get("/home", getHomeProfile);
+router.get("/", getAllBusinessProfiles);
+router.get("/:id", getBusinessProfileById);
 
-// Supplier routes
-businessProfilesRouter.post(
+router.post(
   "/",
   authorize("supplier"),
   rateLimitAcces(15, "Terlalu banyak percobaan. Coba lagi nanti"),
@@ -37,7 +35,7 @@ businessProfilesRouter.post(
   createBusinessProfile
 );
 
-businessProfilesRouter.put(
+router.put(
   "/:id",
   authorize("supplier"),
   rateLimitAcces(7, "Terlalu banyak percobaan. Coba lagi nanti"),
@@ -45,21 +43,20 @@ businessProfilesRouter.put(
   updateBusinessProfile
 );
 
-businessProfilesRouter.delete(
+router.delete(
   "/:id",
   authorize("supplier"),
   rateLimitAcces(8, "Terlalu banyak percobaan. Coba lagi nanti"),
   deleteBusinessProfile
 );
 
-// Business information routes — mounted at /business-information
-const businessInformationRouter = Router();
 
-businessInformationRouter.post(
-  "/",
+// Business information 
+router.post(
+  "/information",
   authorize("supplier"),
   rateLimitAcces(5, "Terlalu banyak percobaan. Coba lagi nanti"),
   createBusinessInformation
 );
 
-export { businessProfilesRouter, businessInformationRouter };
+export default router;

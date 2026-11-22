@@ -32,74 +32,68 @@ import { authorize } from "../middleware/role.middleware.js";
 import { uploadImage } from "../middleware/upload.middleware.js";
 import { rateLimitAcces } from "../middleware/settings/rate-limit.middleware.js";
 
-// Category routes — mounted at /categories
-const categoriesRouter = Router();
+const router = Router();
 
-categoriesRouter.get("/", rateLimitAcces(5, "Terlalu banyak percobaan"), getAllCategories);
-categoriesRouter.get("/:id", rateLimitAcces(5, "Terlalu banyak percobaan"), getCategoryById);
+// CATEGORIES
+router.get("/categories", rateLimitAcces(5, "Terlalu banyak percobaan"), getAllCategories);
+router.get("/categories/:id", rateLimitAcces(5, "Terlalu banyak percobaan"), getCategoryById);
 
-// Product unit routes — mounted at /product-units
-const productUnitsRouter = Router();
+// PRODUCT UNITS
+router.get("/product-units", rateLimitAcces(10, "Terlalu banyak percobaan"), getAllProductUnits);
+router.get("/product-units/:id", rateLimitAcces(10, "Terlalu banyak percobaan"), getProductUnitsById);
 
-productUnitsRouter.get("/", rateLimitAcces(5, "Terlalu banyak percobaan"), getAllProductUnits);
-productUnitsRouter.get("/:id", rateLimitAcces(5, "Terlalu banyak percobaan"), getProductUnitsById);
+// PRODUCTS
+router.get("/product", getAllProduct);
+router.get("/product/category/:categoryId", getProductByCategory);
+router.get("/product/supplier/:supplierId", authorize("owner"), getProductsBySupplier);
+router.get("/product/my", authorize("supplier"), getMyProducts);
+router.get("/product/:code", getProductById);
 
-// Product routes — mounted at /product
-const productsRouter = Router();
-
-productsRouter.get("/", getAllProduct);
-productsRouter.get("/category/:categoryId", getProductByCategory);
-productsRouter.get("/supplier/:supplierId", authorize("owner"), getProductsBySupplier);
-productsRouter.get("/my", authorize("supplier"), getMyProducts);
-productsRouter.get("/:code", getProductById);
-
-productsRouter.post(
-  "/",
+router.post(
+  "/product",
   authorize("supplier"),
   rateLimitAcces(25, "Terlalu banyak percobaan. Coba lagi nanti."),
   uploadImage.single("image"),
   createProduct
 );
 
-productsRouter.put(
-  "/:code",
+router.put(
+  "/product/:code",
   authorize("supplier"),
   rateLimitAcces(15, "Terlalu banyak percobaan. Coba lagi nanti."),
   uploadImage.single("image"),
   updateProduct
 );
 
-productsRouter.patch(
-  "/:code/stock",
+router.patch(
+  "/product/:code/stock",
   authorize("supplier"),
   updateProductStock
 );
 
-productsRouter.delete(
-  "/:code",
+router.delete(
+  "/product/:code",
   authorize("supplier"),
   deleteProduct
 );
 
-// Stock movement routes — mounted at /stock-movements
-const stockMovementsRouter = Router();
-
-stockMovementsRouter.get(
-  "/",
+// STOCK MOVEMENTS
+router.get(
+  "/stock-movements",
   authorize("supplier"),
   getStockMovements
 );
 
-stockMovementsRouter.get(
-  "/:productCode",
+router.get(
+  "/stock-movements/:productCode",
   authorize("supplier"),
   getStockMovementsByProduct
 );
 
-stockMovementsRouter.post(
-  "/",
+router.post(
+  "/stock-movements",
   authorize("supplier"),
   createStockMovement
 );
 
-export { categoriesRouter, productUnitsRouter, productsRouter, stockMovementsRouter };
+export default router;
