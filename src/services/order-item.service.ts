@@ -1,13 +1,15 @@
 
 import { pool } from "../config/db.js";
+import type { PoolClient } from "pg";
+
 import type {
   CreateOrderItemsInput,
   UpdateOrderItemInput,
 } from "../validations/order-item.validation.js";
 
 // Calculate order total
-const updateOrderTotal = async (orderId: string) => {
-  await pool.query(
+const updateOrderTotal = async (client: PoolClient, orderId: string) => {
+  await client.query(
     `
     UPDATE orders
     SET total_price = (
@@ -41,42 +43,70 @@ export const createOrderItemsService = async (
   orderId: string,
   data: CreateOrderItemsInput
 ) => {
-  const result = await pool.query(
-    `
-    INSERT INTO order_items (
-      order_id,
-      product_code,
-      product_name,
-      unit_name,
-      unit_price,
-      quantity,
-      subtotal
-    )
-    SELECT
-      $1,
-      p.code,
-      p.name,
-      u.name,
-      p.price,
-      item.quantity,
-      ROUND(p.price * item.quantity)
-    FROM jsonb_to_recordset($2::jsonb)
-      AS item(product_code VARCHAR(20), quantity NUMERIC(12,3))
-    JOIN products p ON p.code = item.product_code
-    JOIN product_units u ON u.id = p.unit_id
-    RETURNING *
-    `,
-    [orderId, JSON.stringify(data.items)]
-  );
+  const client = await pool.connect();
 
-  // If no rows were inserted, at least one product code was invalid
-  if (result.rows.length === 0) {
-    return null;
+  try {
+    await client.query("BEGIN");
+
+    // Check order
+    const orderResult = await client.query(
+      `
+      SELECT id
+      FROM orders
+      WHERE id = $1 AND status = 'pending'
+      FOR UPDATE
+      `,
+      [orderId]
+    );
+
+    if (!orderResult.rows[0]) {
+      throw new Error("Pesanan tidak ditemukan atau tidak dapat diubah.");
+    }
+
+    // Insert order items
+    const result = await client.query(
+      `
+      INSERT INTO order_items (
+        order_id,
+        product_code,
+        product_name,
+        unit_name,
+        unit_price,
+        quantity,
+        subtotal
+      )
+      SELECT
+        $1,
+        p.code,
+        p.name,
+        u.name,
+        p.price,
+        item.quantity,
+        ROUND(p.price * item.quantity)
+      FROM jsonb_to_recordset($2::jsonb)
+        AS item(product_code VARCHAR(20), quantity NUMERIC(12,3))
+      JOIN products p ON p.code = item.product_code
+      JOIN product_units u ON u.id = p.unit_id
+      RETURNING *
+      `,
+      [orderId, JSON.stringify(data.items)]
+    );
+
+    if (result.rows.length !== data.items.length) {
+      throw new Error("Beberapa produk tidak ditemukan.");
+    }
+
+    await updateOrderTotal(client, orderId);
+
+    await client.query("COMMIT");
+
+    return result.rows;
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
   }
-
-  await updateOrderTotal(orderId);
-
-  return result.rows;
 };
 
 // Update order item quantity
@@ -85,29 +115,45 @@ export const updateOrderItemService = async (
   buyerId: string,
   data: UpdateOrderItemInput
 ) => {
-  const result = await pool.query(
-    `
-    UPDATE order_items oi
-    SET
-      quantity = $1::NUMERIC,
-      subtotal = ROUND(oi.unit_price * $1::NUMERIC)
-    FROM orders o
-    WHERE oi.id = $2
-      AND oi.order_id = o.id
-      AND o.buyer_id = $3
-      AND o.status = 'pending'
-    RETURNING oi.*
-    `,
-    [data.quantity, orderItemId, buyerId]
-  );
+  const client = await pool.connect();
 
-  const orderItem = result.rows[0];
+  try {
+    await client.query("BEGIN");
 
-  if (!orderItem) return null;
+    const result = await client.query(
+      `
+      UPDATE order_items oi
+      SET
+        quantity = $1::NUMERIC,
+        subtotal = ROUND(oi.unit_price * $1::NUMERIC)
+      FROM orders o
+      WHERE oi.id = $2
+        AND oi.order_id = o.id
+        AND o.buyer_id = $3
+        AND o.status = 'pending'
+      RETURNING oi.*
+      `,
+      [data.quantity, orderItemId, buyerId]
+    );
 
-  await updateOrderTotal(orderItem.order_id);
+    const orderItem = result.rows[0];
 
-  return orderItem;
+    if (!orderItem) {
+      await client.query("ROLLBACK");
+      return null;
+    }
+
+    await updateOrderTotal(client, String(orderItem.order_id));
+
+    await client.query("COMMIT");
+
+    return orderItem;
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
 };
 
 // Delete order item
@@ -115,24 +161,40 @@ export const deleteOrderItemService = async (
   orderItemId: string,
   buyerId: string
 ) => {
-  const result = await pool.query(
-    `
-    DELETE FROM order_items oi
-    USING orders o
-    WHERE oi.id = $1
-      AND oi.order_id = o.id
-      AND o.buyer_id = $2
-      AND o.status = 'pending'
-    RETURNING oi.*
-    `,
-    [orderItemId, buyerId]
-  );
+  const client = await pool.connect();
 
-  const orderItem = result.rows[0];
+  try {
+    await client.query("BEGIN");
 
-  if (!orderItem) return null;
+    const result = await client.query(
+      `
+      DELETE FROM order_items oi
+      USING orders o
+      WHERE oi.id = $1
+        AND oi.order_id = o.id
+        AND o.buyer_id = $2
+        AND o.status = 'pending'
+      RETURNING oi.*
+      `,
+      [orderItemId, buyerId]
+    );
 
-  await updateOrderTotal(orderItem.order_id);
+    const orderItem = result.rows[0];
 
-  return orderItem;
+    if (!orderItem) {
+      await client.query("ROLLBACK");
+      return null;
+    }
+
+    await updateOrderTotal(client, String(orderItem.order_id));
+
+    await client.query("COMMIT");
+
+    return orderItem;
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
 };
