@@ -1,15 +1,18 @@
 
 import type { Request, Response, NextFunction } from "express";
+
 import {
   createOrderItemsSchema,
   updateOrderItemSchema,
 } from "../validations/order-item.validation.js";
+
 import {
   getOrderItemsService,
   createOrderItemsService,
   updateOrderItemService,
   deleteOrderItemService,
 } from "../services/order-item.service.js";
+
 import { sendSuccess, sendError } from "../utils/response.js";
 
 // Get all order items
@@ -66,15 +69,12 @@ export const createOrderItems = async (
       validation.data
     );
 
-    if (items === null) {
-      return sendError(
-        res,
-        400,
-        "Satu atau lebih kode produk tidak valid atau tidak ditemukan."
-      );
-    }
-
-    return sendSuccess(res, 201, "Produk berhasil ditambahkan ke pesanan.", items);
+    return sendSuccess(
+      res,
+      201,
+      "Produk berhasil ditambahkan ke pesanan.",
+      items
+    );
   } catch (error) {
     next(error);
   }
@@ -119,7 +119,12 @@ export const updateOrderItem = async (
       );
     }
 
-    return sendSuccess(res, 200, "Jumlah produk berhasil diperbarui.", item);
+    return sendSuccess(
+      res,
+      200,
+      "Jumlah produk berhasil diperbarui.",
+      item
+    );
   } catch (error) {
     next(error);
   }
@@ -150,7 +155,12 @@ export const deleteOrderItem = async (
       );
     }
 
-    return sendSuccess(res, 200, "Produk berhasil dihapus dari pesanan.", item);
+    return sendSuccess(
+      res,
+      200,
+      "Produk berhasil dihapus dari pesanan.",
+      item
+    );
   } catch (error) {
     next(error);
   }
