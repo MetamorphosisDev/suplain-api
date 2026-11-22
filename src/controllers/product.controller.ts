@@ -151,6 +151,7 @@ export const createProduct = async (
 
     const result = await createProductService(
       req.user!.id,
+      req.user!.id,
       validation.data
     );
 
@@ -204,6 +205,7 @@ export const updateProduct = async (
     const result = await updateProductService(
       String(req.params.code),
       req.user!.id,
+      req.user!.id,
       {
         ...validation.data,
         ...(image_url && { image_url }),
@@ -243,6 +245,7 @@ export const updateProductStock = async (
 
     const result = await updateProductStockService(
       String(req.params.code),
+      req.user!.id,
       req.user!.id,
       validation.data.stock
     );

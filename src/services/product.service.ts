@@ -91,6 +91,7 @@ export const getAllProductByBusinessProfilesSupplierService = async (
 // create product
 export const createProductService = async (
   supplierId: string,
+  userId: string,
   data: CreateProductInput
 ) => {
   const { rows } = await pool.query(
@@ -131,11 +132,11 @@ export const createProductService = async (
       `,
       [
         product.code,
-        "initial_stock",
+        "initial",
         product.stock,
         0,
         product.stock,
-        supplierId,
+        userId,
       ]
     );
   }
@@ -147,6 +148,7 @@ export const createProductService = async (
 export const updateProductService = async (
   code: string,
   supplierId: string,
+  userId: string,
   data: UpdateProductInput
 ) => {
   // get current product
@@ -219,7 +221,7 @@ export const updateProductService = async (
         stockAfter - stockBefore,
         stockBefore,
         stockAfter,
-        supplierId,
+        userId,
       ]
     );
   }
@@ -231,9 +233,10 @@ export const updateProductService = async (
 export const updateProductStockService = async (
   code: string,
   supplierId: string,
+  userId: string,
   stock: number
 ) => {
-  return updateProductService(code, supplierId, { stock });
+  return updateProductService(code, supplierId, userId, { stock });
 };
 
 // delete product
