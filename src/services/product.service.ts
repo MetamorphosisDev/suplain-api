@@ -7,13 +7,15 @@ import type {
 
 // get all available products (owner)
 export const getAllProductService = async () => {
-  const { rows } = await pool.query(`
+  const { rows } = await pool.query(
+    `
     SELECT *
     FROM products
     WHERE is_active = TRUE
       AND is_available = TRUE
     ORDER BY created_at DESC
-  `);
+    `
+  );
 
   return rows;
 };
@@ -144,14 +146,14 @@ export const createProductService = async (
   return product;
 };
 
-// update product -- count stock product
+// update product
 export const updateProductService = async (
   code: string,
   supplierId: string,
   userId: string,
   data: UpdateProductInput
 ) => {
-  // get current product
+  // get current product stock
   const productResult = await pool.query(
     `
     SELECT stock

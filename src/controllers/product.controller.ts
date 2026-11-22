@@ -24,14 +24,14 @@ import {
 
 // get all products
 export const getAllProduct = async (
-  _req: Request,
+  req: Request,
   res: Response,
   next: NextFunction
 ) => {
   try {
-    const result = await getAllProductService();
+    const products = await getAllProductService();
 
-    return sendSuccess(res, 200, "Berhasil mengambil data produk.", result);
+    return sendSuccess(res, 200, "Berhasil mengambil data produk.", products);
   } catch (error) {
     next(error);
   }
@@ -44,13 +44,15 @@ export const getProductById = async (
   next: NextFunction
 ) => {
   try {
-    const result = await getProductByIdService(String(req.params.code));
+    const code = String(req.params.code);
 
-    if (!result) {
+    const product = await getProductByIdService(code);
+
+    if (!product) {
       return sendError(res, 404, "Produk tidak ditemukan.");
     }
 
-    return sendSuccess(res, 200, "Berhasil mengambil detail produk.", result);
+    return sendSuccess(res, 200, "Berhasil mengambil detail produk.", product);
   } catch (error) {
     next(error);
   }
@@ -63,15 +65,15 @@ export const getProductByCategory = async (
   next: NextFunction
 ) => {
   try {
-    const result = await getProductByCategoryService(
-      String(req.params.categoryId)
-    );
+    const categoryId = String(req.params.categoryId);
+
+    const products = await getProductByCategoryService(categoryId);
 
     return sendSuccess(
       res,
       200,
       "Berhasil mengambil produk berdasarkan kategori.",
-      result
+      products
     );
   } catch (error) {
     next(error);
@@ -85,16 +87,12 @@ export const getProductsBySupplier = async (
   next: NextFunction
 ) => {
   try {
-    const result = await getAllProductByBusinessProfilesOwnerService(
-      String(req.params.supplierId)
-    );
+    const supplierId = String(req.params.supplierId);
 
-    return sendSuccess(
-      res,
-      200,
-      "Berhasil mengambil produk supplier.",
-      result
-    );
+    const products =
+      await getAllProductByBusinessProfilesOwnerService(supplierId);
+
+    return sendSuccess(res, 200, "Berhasil mengambil produk supplier.", products);
   } catch (error) {
     next(error);
   }
@@ -107,9 +105,12 @@ export const getMyProducts = async (
   next: NextFunction
 ) => {
   try {
-    const result = await getAllProductByBusinessProfilesSupplierService(req.user!.id);
+    const supplierId = req.user!.id;
 
-    return sendSuccess(res, 200, "Berhasil mengambil produk Anda.", result);
+    const products =
+      await getAllProductByBusinessProfilesSupplierService(supplierId);
+
+    return sendSuccess(res, 200, "Berhasil mengambil produk Anda.", products);
   } catch (error) {
     next(error);
   }
@@ -126,36 +127,41 @@ export const createProduct = async (
       return sendError(res, 400, "Gambar produk wajib diupload.");
     }
 
-    const image_url = await uploadImage(req.file, "suplain/products");
-
-    const validation = createProductSchema.safeParse({
-      ...req.body,
+    const data = {
       category_id: Number(req.body.category_id),
       unit_id: Number(req.body.unit_id),
+      name: req.body.name,
+      description: req.body.description,
       price: Number(req.body.price),
       stock: Number(req.body.stock ?? 0),
-      minimum_order_quantity: Number(
-        req.body.minimum_order_quantity ?? 1
-      ),
+      minimum_order_quantity: Number(req.body.minimum_order_quantity ?? 1),
       is_available: req.body.is_available !== "false",
-      image_url,
-    });
+    };
+
+    const validation = createProductSchema.safeParse(data);
 
     if (!validation.success) {
       return sendError(
         res,
         400,
-        validation.error.issues[0]?.message ?? "Data tidak valid."
+        validation.error.issues[0]?.message ?? "Data tidak valid"
       );
     }
 
-    const result = await createProductService(
+    const imageUrl = await uploadImage(req.file, "suplain/products");
+
+    const productData = {
+      ...validation.data,
+      image_url: imageUrl,
+    };
+
+    const product = await createProductService(
       req.user!.id,
       req.user!.id,
-      validation.data
+      productData
     );
 
-    return sendSuccess(res, 201, "Produk berhasil ditambahkan.", result);
+    return sendSuccess(res, 201, "Produk berhasil ditambahkan.", product);
   } catch (error) {
     next(error);
   }
@@ -168,55 +174,77 @@ export const updateProduct = async (
   next: NextFunction
 ) => {
   try {
-    const validation = updateProductSchema.safeParse({
-      ...req.body,
-      ...(req.body.category_id !== undefined && {
-        category_id: Number(req.body.category_id),
-      }),
-      ...(req.body.unit_id !== undefined && {
-        unit_id: Number(req.body.unit_id),
-      }),
-      ...(req.body.price !== undefined && {
-        price: Number(req.body.price),
-      }),
-      ...(req.body.stock !== undefined && {
-        stock: Number(req.body.stock),
-      }),
-      ...(req.body.minimum_order_quantity !== undefined && {
-        minimum_order_quantity: Number(req.body.minimum_order_quantity),
-      }),
-      ...(req.body.is_available !== undefined && {
-        is_available: req.body.is_available === "true",
-      }),
-    });
+    const data = {
+      category_id:
+        req.body.category_id !== undefined
+          ? Number(req.body.category_id)
+          : undefined,
+
+      unit_id:
+        req.body.unit_id !== undefined
+          ? Number(req.body.unit_id)
+          : undefined,
+
+      name: req.body.name,
+      description: req.body.description,
+      price:
+        req.body.price !== undefined
+          ? Number(req.body.price)
+          : undefined,
+
+      stock:
+        req.body.stock !== undefined
+          ? Number(req.body.stock)
+          : undefined,
+
+      minimum_order_quantity:
+        req.body.minimum_order_quantity !== undefined
+          ? Number(req.body.minimum_order_quantity)
+          : undefined,
+
+      is_available:
+        req.body.is_available !== undefined
+          ? req.body.is_available === "true"
+          : undefined,
+    };
+
+    const validation = updateProductSchema.safeParse(data);
 
     if (!validation.success) {
       return sendError(
         res,
         400,
-        validation.error.issues[0]?.message ?? "Data tidak valid."
+        validation.error.issues[0]?.message ?? "Data tidak valid"
       );
     }
 
-    const image_url = req.file
-      ? await uploadImage(req.file, "suplain/products")
-      : undefined;
+    let imageUrl;
 
-    const result = await updateProductService(
-      String(req.params.code),
-      req.user!.id,
-      req.user!.id,
-      {
-        ...validation.data,
-        ...(image_url && { image_url }),
-      }
+    if (req.file) {
+      imageUrl = await uploadImage(req.file, "suplain/products");
+    }
+
+    const productData = {
+      ...validation.data,
+      image_url: imageUrl,
+    };
+
+    const code = String(req.params.code);
+    const supplierId = req.user!.id;
+    const userId = req.user!.id;
+
+    const product = await updateProductService(
+      code,
+      supplierId,
+      userId,
+      productData
     );
 
-    if (!result) {
+    if (!product) {
       return sendError(res, 404, "Produk tidak ditemukan.");
     }
 
-    return sendSuccess(res, 200, "Produk berhasil diperbarui.", result);
+    return sendSuccess(res, 200, "Produk berhasil diperbarui.", product);
   } catch (error) {
     next(error);
   }
@@ -229,32 +257,37 @@ export const updateProductStock = async (
   next: NextFunction
 ) => {
   try {
-    // Pass the raw value to Zod instead of pre-converting with Number().
-    // Number(null) would silently coerce to 0 and bypass type validation.
-    const validation = updateProductStockSchema.safeParse({
+    const data = {
       stock: req.body.stock,
-    });
+    };
+
+    const validation = updateProductStockSchema.safeParse(data);
 
     if (!validation.success) {
       return sendError(
         res,
         400,
-        validation.error.issues[0]?.message ?? "Data tidak valid."
+        validation.error.issues[0]?.message ?? "Data tidak valid"
       );
     }
 
-    const result = await updateProductStockService(
-      String(req.params.code),
-      req.user!.id,
-      req.user!.id,
-      validation.data.stock
+    const code = String(req.params.code);
+    const supplierId = req.user!.id;
+    const userId = req.user!.id;
+    const stock = validation.data.stock;
+
+    const product = await updateProductStockService(
+      code,
+      supplierId,
+      userId,
+      stock
     );
 
-    if (!result) {
+    if (!product) {
       return sendError(res, 404, "Produk tidak ditemukan.");
     }
 
-    return sendSuccess(res, 200, "Stok produk berhasil diperbarui.", result);
+    return sendSuccess(res, 200, "Stok produk berhasil diperbarui.", product);
   } catch (error) {
     next(error);
   }
@@ -267,16 +300,16 @@ export const deleteProduct = async (
   next: NextFunction
 ) => {
   try {
-    const result = await deleteProductService(
-      String(req.params.code),
-      req.user!.id
-    );
+    const code = String(req.params.code);
+    const supplierId = req.user!.id;
 
-    if (!result) {
+    const product = await deleteProductService(code, supplierId);
+
+    if (!product) {
       return sendError(res, 404, "Produk tidak ditemukan.");
     }
 
-    return sendSuccess(res, 200, "Produk berhasil dinonaktifkan.", result);
+    return sendSuccess(res, 200, "Produk berhasil dinonaktifkan.", product);
   } catch (error) {
     next(error);
   }
