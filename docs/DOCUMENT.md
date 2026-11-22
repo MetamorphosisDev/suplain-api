@@ -791,37 +791,32 @@ pending ──confirmed──► confirmed ──completed──► completed
 
 ### 15. Mesin Status Pembayaran
 
-Status pembayaran terpisah dari status pesanan:
+Status pembayaran terpisah dari status pesanan. Database CHECK constraint hanya mengizinkan empat nilai: `pending`, `paid`, `rejected`, `expired`.
 
 ```
 pending ──► paid (settlement)
     │
-    ├──► failed (deny/cancel/failure)
+    ├──► rejected (deny/cancel/failure)
     │
-    ├──► expired (expire)
-    │
-    ├──► cancelled (cancel)
-    │
-    └──► refunded (refund)
+    └──► expired (expire)
 ```
 
-**Pemetaan Midtrans → Suplain:**
-| Midtrans transaction_status | Midtrans fraud_status | Suplain payment_status |
-|---|---|---|
-| settlement | - | paid |
-| capture | accept | paid |
-| capture | deny/challenge | failed |
-| pending | - | pending |
-| deny | - | failed |
-| cancel | - | cancelled |
-| expire | - | expired |
-| failure | - | failed |
-| refund | - | refunded |
+**Pemetaan Midtrans → Suplain (sesuai `payment.service.ts`):**
+
+| Midtrans transaction_status | Suplain payment_status |
+|---|---|
+| settlement | paid |
+| pending | pending |
+| expire | expired |
+| deny, cancel, failure | rejected |
 
 **Aturan penting:**
 - `payment_status` di-update hanya melalui webhook terverifikasi.
-- `paid` tidak bisa diubah ke status lain (proteksi downgrade).
-- Satu pesanan hanya boleh punya satu payment aktif (idempotent).
+- `paid` tidak bisa diubah ke status lain (proteksi downgrade: `WHEN payment_status = 'paid' THEN 'paid'`).
+- Satu pesanan memiliki maksimal satu payment (UNIQUE pada `payments.order_id`).
+- Refund tidak didukung oleh skema saat ini.
+
+> **Catatan:** Kolom `payment_type`, `transaction_status`, `paid_at`, dan `expired_at` tidak ada di tabel `payments` (tidak didefinisikan di migration 1012). Informasi status mentah Midtrans tidak disimpan.
 
 ---
 
@@ -1037,8 +1032,10 @@ erDiagram
 | updated_at | TIMESTAMPTZ | NOT NULL, DEFAULT NOW() | Diperbarui |
 
 **Index:** PK `code`, `UNIQUE (supplier_id, name)`, FK `supplier_id`, `category_id`, `unit_id`
-**Index tambahan:** `CREATE INDEX idx_products_supplier_active ON products(supplier_id) WHERE is_active = TRUE;`
-**Index tambahan:** `CREATE INDEX idx_products_category_active ON products(category_id) WHERE is_active = TRUE AND is_available = TRUE;`
+**Index tambahan (dari migrasi):**
+- `idx_products_supplier` ON `products(supplier_id)`
+- `idx_products_category` ON `products(category_id)`
+- `idx_products_available` ON `products(category_id, name)` WHERE `is_active = TRUE AND is_available = TRUE`
 
 #### 20.7 `orders`
 
@@ -1058,8 +1055,10 @@ erDiagram
 **Constraint:** `CHECK (buyer_id <> supplier_id)`
 **Unique:** `UNIQUE (id, supplier_id)` (untuk foreign key komposit di order_items jika perlu)
 **Index:** PK `id`, `UNIQUE (order_number)`, FK `buyer_id`, `supplier_id`
-**Index tambahan:** `CREATE INDEX idx_orders_buyer_status ON orders(buyer_id, status);`
-**Index tambahan:** `CREATE INDEX idx_orders_supplier_status ON orders(supplier_id, status);`
+**Index tambahan (dari migrasi):**
+- `idx_orders_buyer` ON `orders(buyer_id, ordered_at DESC)`
+- `idx_orders_supplier` ON `orders(supplier_id, ordered_at DESC)`
+- `idx_orders_status` ON `orders(supplier_id, status)`
 
 #### 20.8 `order_items`
 
@@ -1096,7 +1095,9 @@ erDiagram
 
 **Constraint:** `CHECK (stock_after = stock_before + quantity_change)`
 **Index:** PK `id`, FK `product_code`, `order_id`, `created_by`
-**Index tambahan:** `CREATE INDEX idx_stock_movements_product_date ON product_stock_movements(product_code, created_at DESC);`
+**Index tambahan (dari migrasi):**
+- `idx_stock_movements_product` ON `product_stock_movements(product_code, created_at DESC)`
+- `idx_stock_movements_order` ON `product_stock_movements(order_id)`
 
 #### 20.10 `order_status_histories`
 
@@ -1111,6 +1112,8 @@ erDiagram
 | created_at | TIMESTAMPTZ | NOT NULL, DEFAULT NOW() | Waktu |
 
 **Index:** PK `id`, FK `order_id`, `changed_by`
+**Index tambahan (dari migrasi):**
+- `idx_order_status_history` ON `order_status_histories(order_id, created_at DESC)`
 **Catatan:** Append-only. `previous_status` NULL untuk status awal.
 
 #### 20.11 `notifications`
@@ -1126,29 +1129,25 @@ erDiagram
 | created_at | TIMESTAMPTZ | NOT NULL, DEFAULT NOW() | Waktu |
 
 **Index:** PK `id`, FK `user_id`, `order_id`
-**Index tambahan:** `CREATE INDEX idx_notifications_user_unread ON notifications(user_id) WHERE is_read = FALSE;` (jika kolom is_read ditambahkan)
+**Catatan:** Kolom `is_read` tidak ada di skema. Index `idx_notifications_unread` di migrasi 1011 adalah duplikat dari `idx_notifications_user_created` (sama-sama pada `user_id, created_at DESC`).
 
 #### 20.12 `payments`
 
 | Field | Type | Constraint | Description |
 |---|---|---|---|
 | id | BIGINT | PK, IDENTITY | ID pembayaran |
-| order_id | BIGINT | NOT NULL, FK→orders(id), ON DELETE RESTRICT | Pesanan |
-| midtrans_order_id | VARCHAR(50) | NOT NULL, UNIQUE | Order ID Midtrans (SUPLAIN-{orderId}) |
-| transaction_id | VARCHAR(100) | | Transaction ID Midtrans |
+| order_id | BIGINT | NOT NULL, UNIQUE, FK→orders(id), ON DELETE RESTRICT | Pesanan (1:1) |
+| midtrans_order_id | VARCHAR(100) | NOT NULL, UNIQUE | Order ID Midtrans (SUPLAIN-{orderId}) |
 | snap_token | TEXT | | Token Snap Midtrans |
 | redirect_url | TEXT | | URL redirect Midtrans |
+| transaction_id | VARCHAR(100) | | Transaction ID Midtrans |
 | amount | BIGINT | NOT NULL, CHECK > 0 | Nominal (rupiah) |
-| payment_status | VARCHAR(20) | NOT NULL, DEFAULT 'pending', CHECK IN ('pending','paid','failed','expired','cancelled','refunded') | Status pembayaran |
-| payment_type | VARCHAR(50) | | Tipe pembayaran (bank_transfer, ewallet, dll) |
-| transaction_status | VARCHAR(50) | | Status transaksi Midtrans |
-| paid_at | TIMESTAMPTZ | | Waktu bayar |
-| expired_at | TIMESTAMPTZ | | Waktu kadaluarsa |
+| payment_status | VARCHAR(30) | NOT NULL, DEFAULT 'pending', CHECK IN ('pending','paid','rejected','expired') | Status pembayaran |
 | created_at | TIMESTAMPTZ | NOT NULL, DEFAULT NOW() | Dibuat |
 | updated_at | TIMESTAMPTZ | NOT NULL, DEFAULT NOW() | Diperbarui |
 
-**Index:** PK `id`, `UNIQUE (midtrans_order_id)`, FK `order_id`
-**Catatan:** Satu order bisa punya multiple payment (retry), tapi hanya satu pending/paid pada satu waktu.
+**Index:** PK `id`, `UNIQUE (order_id)`, `UNIQUE (midtrans_order_id)`, FK `order_id`
+**Catatan:** Kolom `updated_at` tidak memiliki trigger `set_updated_at()` — di-update secara manual oleh service (webhook Midtrans). Satu order memiliki maksimal satu payment aktif (UNIQUE pada `order_id`).
 
 ---
 
@@ -1795,30 +1794,30 @@ suplain_api/
 |---|---|---|---|---|
 | POST | /api/business-information/ | Buat info bisnis | Bearer | supplier |
 
-#### Categories
+#### Categories (under `/catalog`)
 | Method | Path | Deskripsi | Auth | Role |
 |---|---|---|---|---|
-| GET | /api/categories/ | List kategori | Bearer | owner/supplier |
-| GET | /api/categories/:id | Detail kategori | Bearer | owner/supplier |
+| GET | /api/catalog/categories | List kategori | Bearer | owner/supplier |
+| GET | /api/catalog/categories/:id | Detail kategori | Bearer | owner/supplier |
 
-#### Product Units
+#### Product Units (under `/catalog`)
 | Method | Path | Deskripsi | Auth | Role |
 |---|---|---|---|---|
-| GET | /api/product-units/ | List satuan | Bearer | owner/supplier |
-| GET | /api/product-units/:id | Detail satuan | Bearer | owner/supplier |
+| GET | /api/catalog/product-units | List satuan | Bearer | owner/supplier |
+| GET | /api/catalog/product-units/:id | Detail satuan | Bearer | owner/supplier |
 
-#### Products
+#### Products (under `/catalog`)
 | Method | Path | Deskripsi | Auth | Role |
 |---|---|---|---|---|
-| GET | /api/product/ | List semua produk | Bearer | owner/supplier |
-| GET | /api/product/category/:categoryId | Produk by kategori | Bearer | owner |
-| GET | /api/product/supplier/:supplierId | Produk by supplier | Bearer | owner |
-| GET | /api/product/my | Produk supplier sendiri | Bearer | supplier |
-| GET | /api/product/:code | Detail produk | Bearer | owner/supplier |
-| POST | /api/product/ | Buat produk (multipart) | Bearer | supplier |
-| PUT | /api/product/:code | Update produk | Bearer | supplier |
-| PATCH | /api/product/:code/stock | Update stok | Bearer | supplier |
-| DELETE | /api/product/:code | Soft delete produk | Bearer | supplier |
+| GET | /api/catalog/product | List semua produk | Bearer | owner/supplier |
+| GET | /api/catalog/product/category/:categoryId | Produk by kategori | Bearer | owner/supplier |
+| GET | /api/catalog/product/supplier/:supplierId | Produk by supplier | Bearer | owner/supplier |
+| GET | /api/catalog/product/my | Produk supplier sendiri | Bearer | supplier |
+| GET | /api/catalog/product/:code | Detail produk | Bearer | owner/supplier |
+| POST | /api/catalog/product | Buat produk (multipart) | Bearer | supplier |
+| PUT | /api/catalog/product/:code | Update produk | Bearer | supplier |
+| PATCH | /api/catalog/product/:code/stock | Update stok | Bearer | supplier |
+| DELETE | /api/catalog/product/:code | Soft delete produk | Bearer | supplier |
 
 #### Orders
 | Method | Path | Deskripsi | Auth | Role |
@@ -1843,18 +1842,17 @@ suplain_api/
 |---|---|---|---|---|
 | GET | /api/orders/:id/status-history | Riwayat status | Bearer | owner/supplier |
 
-#### Stock Movements
+#### Stock Movements (under `/catalog`)
 | Method | Path | Deskripsi | Auth | Role |
 |---|---|---|---|---|
-| GET | /api/stock-movements/ | List pergerakan stok | Bearer | supplier |
-| GET | /api/stock-movements/:productCode | Pergerakan per produk | Bearer | supplier |
-| POST | /api/stock-movements/ | Buat pergerakan | Bearer | supplier |
+| GET | /api/catalog/stock-movements | List pergerakan stok | Bearer | supplier |
+| GET | /api/catalog/stock-movements/:productCode | Pergerakan per produk | Bearer | supplier |
 
 #### Payments
 | Method | Path | Deskripsi | Auth | Role |
 |---|---|---|---|---|
 | POST | /api/payments/:orderId | Buat pembayaran | Bearer | owner |
-| GET | /api/payments/:orderId | Cek status pembayaran | Bearer | owner/supplier |
+| GET | /api/payments/:orderId | Cek status pembayaran | Bearer | owner/supplier (participant) |
 | POST | /api/payments/notification | Webhook Midtrans | No (signature) | — |
 
 #### Notifications
@@ -2186,7 +2184,9 @@ POST /api/payments/notification
 
 #### Stok
 - `updateProductStockService`: Set stok absolut + catat stock movement (adjustment).
-- Stock movement dicatat di: create item (order, -qty), update item (adjustment, delta), delete item (cancellation, +qty), manual restock (restock, +qty).
+- Stock movement dicatat di: create item (order, -qty), update item (adjustment, delta), delete item (cancellation, +qty), update stok (adjustment, delta).
+
+**Catatan:** Endpoint manual `POST /stock-movements` telah dihapus. Pergerakan stok hanya dibuat secara otomatis oleh alur pesanan dan `PATCH /product/:code/stock`.
 
 ---
 
@@ -2222,7 +2222,7 @@ POST /api/payments/notification
 **Provider:** Cloudinary (cloud-based).
 
 **Alur:**
-1. Client upload gambar via `POST /api/product/` (multipart/form-data, field `image`).
+1. Client upload gambar via `POST /api/catalog/product/` (multipart/form-data, field `image`).
 2. Middleware `upload.middleware.ts` (multer) menyimpan file sementara.
 3. Controller panggil `uploadImage(file, folder)` → Cloudinary API upload.
 4. Response Cloudinary: `secure_url` disimpan di kolom `image_url` (TEXT) database.

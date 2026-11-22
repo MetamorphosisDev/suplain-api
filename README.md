@@ -452,16 +452,16 @@ Authorization: Bearer <JWT_TOKEN>
 | Health | `GET /test-db` | No |
 | Auth | `POST /auth/register`, `POST /auth/login`, `GET /auth/me` | No/No/Yes |
 | Profile | `GET/PUT/DELETE /profile` | Yes |
-| Business Profiles | `GET/POST/PUT/DELETE /business-profile` | No/Yes/Yes/Yes |
+| Business Profiles | `GET/POST/PUT/DELETE /business-profile` | Yes/Yes/Yes/Yes |
 | Business Info | `POST /business-information` | Yes |
-| Categories | `GET /categories`, `GET /categories/:id` | No |
-| Product Units | `GET /product-units`, `GET /product-units/:id` | No |
-| Products | `GET/POST/PUT/PATCH/DELETE /product` | No/Yes/Yes/Yes/Yes |
+| Categories | `GET /catalog/categories`, `GET /catalog/categories/:id` | Yes |
+| Product Units | `GET /catalog/product-units`, `GET /catalog/product-units/:id` | Yes |
+| Products | `GET/POST/PUT/PATCH/DELETE /catalog/product` | Yes/Yes/Yes/Yes/Yes |
 | Orders | `GET/POST/PATCH /orders` | Yes |
 | Order Items | `GET/POST/PATCH/DELETE /orders/:id/items` | Yes |
 | Order Status | `PATCH /orders/:id/status`, `PATCH /orders/:id/cancel` | Yes |
 | Status History | `GET /orders/:id/status-history` | Yes |
-| Stock Movements | `GET/POST /stock-movements` | Yes |
+| Stock Movements | `GET /catalog/stock-movements`, `GET /catalog/stock-movements/:productCode` | Yes |
 | Payments | `POST /payments/:orderId`, `GET /payments/:orderId` | Yes (owner) |
 | Midtrans Webhook | `POST /payments/notification` | No (signature verified) |
 
@@ -624,7 +624,7 @@ The following issues were identified during the previous project review and shou
 
 | ID | Severity | Description | Location |
 |---|---|---|---|
-| DB-01 | Critical | `cancelOrderService` sets `status = 'cancelled'`, but the database CHECK constraint does not include it. | `order.service.ts`, orders migration |
+| DB-01 | ~~Critical~~ (Fixed) | ~~`cancelOrderService` sets `status = 'cancelled'`, but the database CHECK constraint does not include it.~~ Fixed by migration `1013_fix_order_status_constraints`. | `order.service.ts`, orders migration |
 | DB-02 | Critical | Business information service passes a user ID where a business profile ID is expected. | `business-information.controller.ts` |
 | TS-01 | Medium | Incorrect import in `express.d.ts`. | `src/types/express.d.ts` |
 | API-01 | Low | Response helper may return `succes` instead of `success`. | `src/utils/response.ts` |

@@ -230,24 +230,28 @@ sequenceDiagram
 | `GET /profile` | Yes | owner, supplier |
 | `PUT /profile` | Yes | owner, supplier |
 | `DELETE /profile` | Yes | owner, supplier |
-| `GET /business-profile` | No | - |
-| `GET /business-profile/home` | No | - |
-| `GET /business-profile/:id` | No | - |
+| `GET /business-profile` | Yes | owner, supplier |
+| `GET /business-profile/home` | Yes | owner, supplier |
+| `GET /business-profile/:id` | Yes | owner, supplier |
 | `POST /business-profile` | Yes | supplier |
 | `PUT /business-profile/:id` | Yes | supplier (own) |
 | `DELETE /business-profile/:id` | Yes | supplier (own) |
 | `POST /business-information` | Yes | supplier |
-| `GET /categories` | No | - |
-| `GET /categories/:id` | No | - |
-| `GET /product-units` | No | - |
-| `GET /product-units/:id` | No | - |
-| `GET /product` | No | - |
-| `GET /product/:code` | No | - |
-| `GET /product/category/:categoryId` | No | - |
-| `POST /product` | Yes | supplier |
-| `PUT /product/:code` | Yes | supplier (own) |
-| `PATCH /product/:code/stock` | Yes | supplier |
-| `DELETE /product/:code` | Yes | supplier (own) |
+| `GET /catalog/categories` | Yes | owner, supplier |
+| `GET /catalog/categories/:id` | Yes | owner, supplier |
+| `GET /catalog/product-units` | Yes | owner, supplier |
+| `GET /catalog/product-units/:id` | Yes | owner, supplier |
+| `GET /catalog/product` | Yes | owner, supplier |
+| `GET /catalog/product/:code` | Yes | owner, supplier |
+| `GET /catalog/product/category/:categoryId` | Yes | owner, supplier |
+| `GET /catalog/product/supplier/:supplierId` | Yes | owner, supplier |
+| `GET /catalog/product/my` | Yes | supplier |
+| `POST /catalog/product` | Yes | supplier |
+| `PUT /catalog/product/:code` | Yes | supplier (own) |
+| `PATCH /catalog/product/:code/stock` | Yes | supplier |
+| `DELETE /catalog/product/:code` | Yes | supplier (own) |
+| `GET /catalog/stock-movements` | Yes | supplier |
+| `GET /catalog/stock-movements/:productCode` | Yes | supplier (own) |
 | `GET /orders` | Yes | owner, supplier |
 | `GET /orders/:id` | Yes | owner, supplier (participant) |
 | `POST /orders` | Yes | owner |
@@ -259,11 +263,10 @@ sequenceDiagram
 | `PATCH /orders/items/:itemId` | Yes | owner (pending) |
 | `DELETE /orders/items/:itemId` | Yes | owner (pending) |
 | `GET /orders/:id/status-history` | Yes | owner, supplier (participant) |
-| `GET /stock-movements` | Yes | supplier |
-| `GET /stock-movements/:productCode` | Yes | supplier (own product) |
-| `POST /stock-movements` | Yes | supplier |
+| `GET /catalog/stock-movements` | Yes | supplier |
+| `GET /catalog/stock-movements/:productCode` | Yes | supplier (own product) |
 | `POST /payments/:orderId` | Yes | owner |
-| `GET /payments/:orderId` | Yes | owner |
+| `GET /payments/:orderId` | Yes | owner, supplier (participant) |
 | `POST /payments/notification` | No (signature) | - |
 
 ---
@@ -561,13 +564,13 @@ Partial update of user fields.
 
 ---
 
-### Categories
+### Categories (under `/catalog`)
 
-#### GET /api/categories
+#### GET /api/catalog/categories
 
 | Property | Value |
 |----------|-------|
-| Authentication | No |
+| Authentication | Yes (global auth) |
 | Rate limit | 5 per 15 min |
 
 **Response 200:**
@@ -581,23 +584,23 @@ Partial update of user fields.
 }
 ```
 
-#### GET /api/categories/:id
+#### GET /api/catalog/categories/:id
 
 | Property | Value |
 |----------|-------|
-| Authentication | No |
+| Authentication | Yes (global auth) |
 | Rate limit | 5 per 15 min |
 
 ---
 
-### Product Units
+### Product Units (under `/catalog`)
 
-#### GET /api/product-units
+#### GET /api/catalog/product-units
 
 | Property | Value |
 |----------|-------|
-| Authentication | No |
-| Rate limit | 5 per 15 min |
+| Authentication | Yes (global auth) |
+| Rate limit | 10 per 15 min |
 
 **Response 200:**
 ```json
@@ -611,22 +614,22 @@ Partial update of user fields.
 }
 ```
 
-#### GET /api/product-units/:id
+#### GET /api/catalog/product-units/:id
 
 | Property | Value |
 |----------|-------|
-| Authentication | No |
-| Rate limit | 5 per 15 min |
+| Authentication | Yes (global auth) |
+| Rate limit | 10 per 15 min |
 
 ---
 
-### Products
+### Products (under `/catalog`)
 
-#### GET /api/product
+#### GET /api/catalog/product
 
 | Property | Value |
 |----------|-------|
-| Authentication | No |
+| Authentication | Yes (global auth) |
 | Purpose | List active, available products |
 
 **Response 200:**
@@ -654,21 +657,21 @@ Partial update of user fields.
 }
 ```
 
-#### GET /api/product/:code
+#### GET /api/catalog/product/:code
 
 | Property | Value |
 |----------|-------|
-| Authentication | No |
+| Authentication | Yes (global auth) |
 | Purpose | Get product by code |
 
-#### GET /api/product/category/:categoryId
+#### GET /api/catalog/product/category/:categoryId
 
 | Property | Value |
 |----------|-------|
-| Authentication | No |
+| Authentication | Yes (global auth) |
 | Purpose | Products in category |
 
-#### POST /api/product
+#### POST /api/catalog/product
 
 | Property | Value |
 |----------|-------|
@@ -679,11 +682,11 @@ Partial update of user fields.
 
 | Field | Type | Required | Validation |
 |-------|------|----------|------------|
-| image | file | Yes | JPEG/PNG/WEBP, max 5 MB |
+| image | file | No | JPEG/PNG/WEBP, max 5 MB |
 | category_id | number | Yes | Positive integer |
 | unit_id | number | Yes | Positive integer |
 | name | string | Yes | 1-150 chars |
-| description | string | Yes | 1-1000 chars |
+| description | string | No | 0-1000 chars |
 | price | number | Yes | Integer >= 0 |
 | stock | number | No | >= 0, default 0 |
 | minimum_order_quantity | number | No | Positive, default 1 |
@@ -698,7 +701,7 @@ Partial update of user fields.
 }
 ```
 
-#### PUT /api/product/:code
+#### PUT /api/catalog/product/:code
 
 | Property | Value |
 |----------|-------|
@@ -706,7 +709,7 @@ Partial update of user fields.
 | Role | supplier (own product) |
 | Rate limit | 15 per 15 min |
 
-#### PATCH /api/product/:code/stock
+#### PATCH /api/catalog/product/:code/stock
 
 | Property | Value |
 |----------|-------|
@@ -718,7 +721,7 @@ Partial update of user fields.
 { "stock": 100 }
 ```
 
-#### DELETE /api/product/:code
+#### DELETE /api/catalog/product/:code
 
 | Property | Value |
 |----------|-------|
@@ -727,6 +730,7 @@ Partial update of user fields.
 | Purpose | Soft-delete |
 
 ---
+
 
 ### Orders
 
@@ -837,7 +841,6 @@ Valid transitions: `pending -> confirmed`, `pending -> rejected`, `confirmed -> 
 | Role | owner (buyer, pending only) |
 | Purpose | Cancel pending order |
 
-**Critical bug (DB-01):** Sets `status = 'cancelled'` but CHECK constraint does not include 'cancelled'. Will cause constraint violation.
 
 ---
 
@@ -959,9 +962,11 @@ Each item snapshots product name, unit, and price. Subtotal = ROUND(unit_price *
 
 ---
 
-### Stock Movements
+### Stock Movements (under `/catalog`)
 
-#### GET /api/stock-movements
+Stock movement records are created automatically by the order lifecycle (item add/update/delete and stock adjustments). There is no manual stock-movement creation endpoint.
+
+#### GET /api/catalog/stock-movements
 
 | Property | Value |
 |----------|-------|
@@ -969,40 +974,12 @@ Each item snapshots product name, unit, and price. Subtotal = ROUND(unit_price *
 | Role | supplier |
 | Purpose | List movements for supplier's products |
 
-#### GET /api/stock-movements/:productCode
+#### GET /api/catalog/stock-movements/:productCode
 
 | Property | Value |
 |----------|-------|
 | Authentication | Yes |
 | Role | supplier (own product) |
-
-#### POST /api/stock-movements
-
-| Property | Value |
-|----------|-------|
-| Authentication | Yes |
-| Role | supplier |
-
-**Request:**
-```json
-{
-  "product_code": "PR-000001",
-  "movement_type": "restock",
-  "quantity_change": 50,
-  "order_id": null,
-  "note": "Monthly restock"
-}
-```
-
-| Field | Type | Required | Validation |
-|-------|------|----------|------------|
-| product_code | string | Yes | 1-20 chars |
-| movement_type | string | Yes | `initial`, `restock`, `adjustment`, `order`, `cancellation` |
-| quantity_change | number | Yes | Non-zero, max 3 decimals |
-| order_id | string | No | Optional |
-| note | string | No | Optional |
-
-Behavior: Computes `stock_after = stock_before + quantity_change`. Rejects if `stock_after < 0`. Not wrapped in explicit transaction.
 
 ---
 
@@ -1040,9 +1017,6 @@ Payment endpoints are protected by `authorize("owner")`. The Midtrans webhook is
     "redirect_url": "https://sandbox.midtrans.com/snap/...",
     "amount": 150000,
     "payment_status": "pending",
-    "payment_type": null,
-    "transaction_status": null,
-    "paid_at": null,
     "created_at": "2026-11-21T08:00:00.000Z",
     "updated_at": "2026-11-21T08:00:00.000Z"
   }
@@ -1077,9 +1051,6 @@ Payment endpoints are protected by `authorize("owner")`. The Midtrans webhook is
     "redirect_url": "https://sandbox.midtrans.com/snap/...",
     "amount": 150000,
     "payment_status": "paid",
-    "payment_type": "qris",
-    "transaction_status": "settlement",
-    "paid_at": "2026-11-21T08:05:00.000Z",
     "created_at": "2026-11-21T08:00:00.000Z",
     "updated_at": "2026-11-21T08:05:00.000Z"
   }
@@ -1116,17 +1087,16 @@ Payment endpoints are protected by `authorize("owner")`. The Midtrans webhook is
 
 **Signature verification:** The service recomputes `SHA512(order_id + status_code + gross_amount + MIDTRANS_SERVER_KEY)` and compares it to `signature_key` using `crypto.timingSafeEqual`. If the signature does not match, the request is rejected with a 500 error.
 
-**Status mapping:**
+**Status mapping (as implemented in `payment.service.ts`):**
 
 | `transaction_status` | `payment_status` |
 |---|---|
 | `settlement` | `paid` |
-| `capture` | `paid` (if `fraud_status === "accept"`), else `pending` |
 | `pending` | `pending` |
-| `deny` | `failed` |
 | `expire` | `expired` |
-| `cancel` | `cancelled` |
-| `refund` / `partial_refund` | `refunded` |
+| `deny`, `cancel`, `failure` | `rejected` |
+
+> **Note:** The database CHECK constraint on `payments.payment_status` only permits four values: `pending`, `paid`, `rejected`, `expired`. Refund states are not stored. A `paid` status is sticky — once set, subsequent notifications cannot downgrade it to another state.
 
 **Response 200:**
 ```json
@@ -1136,8 +1106,7 @@ Payment endpoints are protected by `authorize("owner")`. The Midtrans webhook is
   "data": {
     "id": 1,
     "payment_status": "paid",
-    "transaction_id": "TRX173745961234",
-    "transaction_status": "settlement"
+    "transaction_id": "TRX173745961234"
   }
 }
 ```
@@ -1162,7 +1131,7 @@ Zod 4 for all request body validation. Schemas in `src/validations/`.
 | `createOrderSchema` | supplier_id: valid UUID |
 | `updateOrderStatusSchema` | status: confirmed/rejected/completed |
 | `createOrderItemsSchema` | product_code: 1-20, quantity: positive, max 3 decimals |
-| `createStockMovementSchema` | movement_type: enum, quantity_change: non-zero, max 3 decimals |
+| `updateProductStockSchema` | stock: number >= 0 |
 | `paymentOrderIdSchema` | orderId: positive integer (coerced from path param) |
 | `midtransNotificationSchema` | order_id, status_code, gross_amount, signature_key: required; transaction_status, payment_type, fraud_status: optional |
 
@@ -1245,8 +1214,8 @@ All list endpoints return arrays in `data`. No pagination implemented.
 | Endpoint | Fields |
 |----------|--------|
 | `POST /api/business-profile` | `business_logo`, `business_image` |
-| `POST /api/product` | `image` |
-| `PUT /api/product/:code` | `image` |
+| `POST /api/catalog/product` | `image` |
+| `PUT /api/catalog/product/:code` | `image` |
 
 ---
 
@@ -1292,20 +1261,6 @@ sequenceDiagram
     C->>API: PATCH /orders/:id/status {confirmed}
     API->>DB: UPDATE orders + INSERT history
     API-->>C: 200 {updated order}
-```
-
-### Stock movement
-
-```mermaid
-sequenceDiagram
-    participant C as Supplier
-    participant API as Express API
-    participant DB as PostgreSQL
-    C->>API: POST /stock-movements
-    API->>DB: SELECT product stock
-    API->>API: compute stock_after
-    API->>DB: UPDATE products + INSERT movement
-    API-->>C: 200 {movement}
 ```
 
 ### Payment
@@ -1379,7 +1334,7 @@ curl -X POST http://localhost:8080/api/auth/register \
   -H "Content-Type: application/json" \
   -d '{"name":"Budi","email":"budi@example.com","password":"password123","role":"supplier"}'
 
-curl http://localhost:8080/api/product
+curl http://localhost:8080/api/catalog/product
 
 curl -X POST http://localhost:8080/api/orders \
   -H "Authorization: Bearer <TOKEN>" \
@@ -1412,7 +1367,7 @@ curl -X POST http://localhost:8080/api/orders \
 | Rate limits | Verified |
 | File upload | Verified |
 | Pagination | Gap (not implemented) |
-| Bug DB-01 documented | Verified |
+| Bug DB-01 documented | Fixed (migration 1013 added 'cancelled') |
 | Bug DB-02 documented | Verified |
 | Bug API-01 documented | Verified |
 | Payments section documented | Verified |
