@@ -1,4 +1,3 @@
-
 import { Router } from "express";
 
 import {
@@ -9,6 +8,8 @@ import {
   updateBusinessProfile,
   deleteBusinessProfile,
 } from "../controllers/business-profiles.controller.js";
+
+import { createBusinessInformation } from "../controllers/business-information.controller.js";
 
 import { uploadImage } from "../middleware/upload.middleware.js";
 import { authorize } from "../middleware/role.middleware.js";
@@ -21,12 +22,12 @@ const businessImageFields = uploadImage.fields([
   { name: "business_image", maxCount: 1 },
 ]);
 
-// Public routes
+// --- Public routes ---
 router.get("/home", getHomeProfile);
 router.get("/", getAllBusinessProfiles);
 router.get("/:id", getBusinessProfileById);
 
-// Supplier routes
+// --- Supplier-only routes ---
 router.post(
   "/",
   authorize("supplier"),
@@ -48,6 +49,13 @@ router.delete(
   authorize("supplier"),
   rateLimitAcces(8, "Terlalu banyak percobaan. Coba lagi nanti"),
   deleteBusinessProfile
+);
+
+router.post(
+  "/information",
+  authorize("supplier"),
+  rateLimitAcces(5, "Terlalu banyak percobaan. Coba lagi nanti"),
+  createBusinessInformation
 );
 
 export default router;
