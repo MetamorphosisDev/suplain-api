@@ -17,7 +17,7 @@ import {
 import { sendSuccess, sendError } from "../utils/response.js";
 
 
-// Get all orders
+// get all orders
 export const getOrders = async (
   req: Request,
   res: Response,
@@ -37,7 +37,7 @@ export const getOrders = async (
   }
 };
 
-// Get order by ID
+// get order by id
 export const getOrderById = async (
   req: Request,
   res: Response,
@@ -64,7 +64,7 @@ export const getOrderById = async (
   }
 };
 
-// Create order by owner
+// create order by owner
 export const createOrder = async (
   req: Request,
   res: Response,
@@ -96,7 +96,7 @@ export const createOrder = async (
   }
 };
 
-// Update order status by supplier
+// update order status by supplier
 export const updateOrderStatus = async (
   req: Request,
   res: Response,
@@ -141,7 +141,7 @@ export const updateOrderStatus = async (
   }
 };
 
-// Update order notes by owner
+// update order notes by owner
 export const updateOrderNotes = async (
   req: Request,
   res: Response,
@@ -186,7 +186,7 @@ export const updateOrderNotes = async (
   }
 };
 
-// Cancel order by owner
+// cancel order by owner
 export const cancelOrder = async (
   req: Request,
   res: Response,

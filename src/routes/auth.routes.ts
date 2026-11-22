@@ -7,12 +7,12 @@ import { rateLimitAcces } from "../middleware/settings/rate-limit.middleware.js"
 
 const router = Router();
 
-// Register
+// register
 router.post("/register",
   rateLimitAcces(12, "Terlalu banyak percobaan register. Coba lagi nanti"),
   register);
 
-// Login
+// login
 router.post("/login",
   rateLimitAcces(10, "Terlalu banyak percobaan login. Coba lagi nanti"),
   login);

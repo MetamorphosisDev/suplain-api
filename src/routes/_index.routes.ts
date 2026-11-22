@@ -15,38 +15,38 @@ import notificationRouter from "./notification.routes.js";
 
 const router = Router();
 
-// HEALTH
+// health
 router.get("/test-db", databaseTest);
 
-// AUTH
+// auth
 router.use("/auth", authRouter);
 
-// MIDTRANS WEBHOOK
+// midtrans webhook
 router.post("/payments/notification", midtransNotification);
 
-// AUTHENTICATION
+// authentication
 router.use(authMiddleware);
 
-// PROFILE
+// profile
 router.use("/profile", profileRouter);
 
-// BUSINESS
+// business
 router.use("/business-profile", businessRouter);
 router.use("/business-information", businessRouter);
 
-// CATALOG
+// catalog
 router.use("/categories", catalogRouter);
 router.use("/product-units", catalogRouter);
 router.use("/product", catalogRouter);
 router.use("/stock-movements", catalogRouter);
 
-// ORDER
+// order
 router.use("/orders", orderRouter);
 
-// PAYMENT
+// payment
 router.use("/payments", paymentRouter);
 
-// NOTIFICATION
+// notification
 router.use("/notifications", notificationRouter);
 
 export default router;

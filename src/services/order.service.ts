@@ -9,7 +9,7 @@ import type {
   UpdateOrderStatusInput,
 } from "../validations/order.validation.js";
 
-// Get all orders by buyer
+// get all orders by buyer
 export const getOrdersByBuyerService = async (buyerId: string) => {
   const result = await pool.query(
     `
@@ -34,7 +34,7 @@ export const getOrdersByBuyerService = async (buyerId: string) => {
   return result.rows;
 };
 
-// Get all orders by supplier
+// get all orders by supplier
 export const getOrdersBySupplierService = async (supplierId: string) => {
   const result = await pool.query(
     `
@@ -59,7 +59,7 @@ export const getOrdersBySupplierService = async (supplierId: string) => {
   return result.rows;
 };
 
-// Get order by ID
+// get order by id
 export const getOrderByIdService = async (
   orderId: string,
   userId: string,
@@ -91,7 +91,7 @@ export const getOrderByIdService = async (
   return result.rows[0] ?? null;
 };
 
-// Create order with items
+// create order with items
 export const createOrderService = async (
   buyerId: string,
   data: CreateOrderInput
@@ -103,7 +103,7 @@ export const createOrderService = async (
     await client.query("BEGIN");
     transactionStarted = true;
 
-    // Create order
+    // create order
     const orderResult = await client.query(
       `
       INSERT INTO orders (
@@ -120,7 +120,7 @@ export const createOrderService = async (
 
     const order = orderResult.rows[0];
 
-    // Insert order items
+    // insert order items
     const itemsResult = await client.query(
       `
       INSERT INTO order_items (
@@ -149,12 +149,12 @@ export const createOrderService = async (
       [order.id, JSON.stringify(data.items)]
     );
 
-    // Validate inserted items
+    // validate inserted items
     if (itemsResult.rows.length !== data.items.length) {
       throw new Error("Satu atau lebih produk tidak ditemukan.");
     }
 
-    // Calculate order total
+    // calculate order total
     const totalResult = await client.query(
       `
       UPDATE orders
@@ -174,7 +174,7 @@ export const createOrderService = async (
     await client.query("COMMIT");
     transactionStarted = false;
 
-    // Notify supplier after successful transaction
+    // notify supplier after successful transaction
     try {
       await createNotificationService(
         String(order.supplier_id),
@@ -202,7 +202,7 @@ export const createOrderService = async (
   }
 };
 
-// Update order status by supplier
+// update order status by supplier
 export const updateOrderStatusService = async (
   orderId: string,
   supplierId: string,
@@ -210,7 +210,7 @@ export const updateOrderStatusService = async (
 ) => {
   const client = await pool.connect();
 
-  // Cast orderId to number since orders.id is BIGINT
+  // cast orderid to number since orders.id is bigint
   const orderIdNum = parseInt(orderId, 10);
   if (isNaN(orderIdNum)) {
     throw new Error("Invalid order ID");
@@ -221,7 +221,7 @@ export const updateOrderStatusService = async (
   try {
     await client.query("BEGIN");
 
-    // Get current order
+    // get current order
     const currentResult = await client.query(
       `
       SELECT id, buyer_id, status
@@ -242,7 +242,7 @@ export const updateOrderStatusService = async (
 
     const previousStatus = currentOrder.status;
 
-    // Validate status transition
+    // validate status transition
     const isValidTransition =
       (previousStatus === "pending" &&
         (status === "confirmed" || status === "rejected")) ||
@@ -253,7 +253,7 @@ export const updateOrderStatusService = async (
       return null;
     }
 
-    // Update order status
+    // update order status
     const result = await client.query(
       `
       UPDATE orders
@@ -271,7 +271,7 @@ export const updateOrderStatusService = async (
 
     updatedOrder = result.rows[0];
 
-    // Save status history
+    // save status history
     await client.query(
       `
       INSERT INTO order_status_histories (
@@ -295,7 +295,7 @@ export const updateOrderStatusService = async (
 
   if (!updatedOrder) return null;
 
-  // Notification messages
+  // notification messages
   const notifications: Record<
     UpdateOrderStatusInput,
     {
@@ -323,7 +323,7 @@ export const updateOrderStatusService = async (
 
   const notification = notifications[status];
 
-  // Notify buyer
+  // notify buyer
   try {
     await createNotificationService(
       String(updatedOrder.buyer_id),
@@ -339,7 +339,7 @@ export const updateOrderStatusService = async (
   return updatedOrder;
 };
 
-// Update order notes by buyer
+// update order notes by buyer
 export const updateOrderNotesService = async (
   orderId: string,
   buyerId: string,
@@ -360,7 +360,7 @@ export const updateOrderNotesService = async (
   return result.rows[0] ?? null;
 };
 
-// Cancel order by buyer
+// cancel order by buyer
 export const cancelOrderService = async (
   orderId: string,
   buyerId: string
@@ -383,14 +383,14 @@ export const cancelOrderService = async (
 
   if (!order) return null;
 
-  // Record status history
+  // record status history
   await createOrderStatusHistoryService(buyerId, {
     order_id: Number(order.id),
     previous_status: "pending",
     new_status: "cancelled",
   });
 
-  // Notify supplier
+  // notify supplier
   try {
     await createNotificationService(
       String(order.supplier_id),

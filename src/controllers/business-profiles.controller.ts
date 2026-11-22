@@ -15,7 +15,7 @@ import { createBusinessProfileSchema } from "../validations/bussiness-profile.va
 import { uploadImage } from "../utils/cloudinary-upload.js";
 import { sendSuccess, sendError } from "../utils/response.js";
 
-// GET HOMEPAGE
+// get homepage
 export const getHomeProfile = async (
   _req: Request,
   res: Response,
@@ -30,7 +30,7 @@ export const getHomeProfile = async (
   }
 };
 
-// GET ALL
+// get all
 export const getAllBusinessProfiles = async (
   _req: Request,
   res: Response,
@@ -50,7 +50,7 @@ export const getAllBusinessProfiles = async (
   }
 };
 
-// GET BY ID
+// get by id
 export const getBusinessProfileById = async (
   req: Request,
   res: Response,
@@ -75,7 +75,7 @@ export const getBusinessProfileById = async (
   }
 };
 
-// CREATE
+// create
 export const createBusinessProfile = async (
   req: Request,
   res: Response,
@@ -117,7 +117,7 @@ export const createBusinessProfile = async (
   }
 };
 
-// UPDATE
+// update
 export const updateBusinessProfile = async (
   req: Request,
   res: Response,
@@ -175,7 +175,7 @@ export const updateBusinessProfile = async (
   }
 };
 
-// DELETE
+// delete
 export const deleteBusinessProfile = async (
   req: Request,
   res: Response,

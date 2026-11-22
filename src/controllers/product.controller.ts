@@ -22,7 +22,7 @@ import {
   updateProductStockSchema,
 } from "../validations/product.validation.js";
 
-// GET ALL PRODUCTS
+// get all products
 export const getAllProduct = async (
   _req: Request,
   res: Response,
@@ -37,7 +37,7 @@ export const getAllProduct = async (
   }
 };
 
-// GET PRODUCT BY ID
+// get product by id
 export const getProductById = async (
   req: Request,
   res: Response,
@@ -56,7 +56,7 @@ export const getProductById = async (
   }
 };
 
-// GET PRODUCTS BY CATEGORY
+// get products by category
 export const getProductByCategory = async (
   req: Request,
   res: Response,
@@ -78,7 +78,7 @@ export const getProductByCategory = async (
   }
 };
 
-// GET PRODUCTS BY SUPPLIER (OWNER)
+// get products by supplier (owner)
 export const getProductsBySupplier = async (
   req: Request,
   res: Response,
@@ -100,7 +100,7 @@ export const getProductsBySupplier = async (
   }
 };
 
-// GET MY PRODUCTS (SUPPLIER)
+// get my products (supplier)
 export const getMyProducts = async (
   req: Request,
   res: Response,
@@ -115,7 +115,7 @@ export const getMyProducts = async (
   }
 };
 
-// CREATE PRODUCT
+// create product
 export const createProduct = async (
   req: Request,
   res: Response,
@@ -160,7 +160,7 @@ export const createProduct = async (
   }
 };
 
-// UPDATE PRODUCT
+// update product
 export const updateProduct = async (
   req: Request,
   res: Response,
@@ -220,7 +220,7 @@ export const updateProduct = async (
   }
 };
 
-// UPDATE PRODUCT STOCK
+// update product stock
 export const updateProductStock = async (
   req: Request,
   res: Response,
@@ -255,7 +255,7 @@ export const updateProductStock = async (
   }
 };
 
-// DELETE PRODUCT
+// delete product
 export const deleteProduct = async (
   req: Request,
   res: Response,

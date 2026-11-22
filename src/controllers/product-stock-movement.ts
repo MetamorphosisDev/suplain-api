@@ -8,7 +8,7 @@ import {
 } from "../services/product-stock-movement.service.js";
 import { sendSuccess, sendError } from "../utils/response.js";
 
-// Get all stock movements
+// get all stock movements
 export const getStockMovements = async (
   req: Request,
   res: Response,
@@ -30,7 +30,7 @@ export const getStockMovements = async (
   }
 };
 
-// Get stock movements by product
+// get stock movements by product
 export const getStockMovementsByProduct = async (
   req: Request,
   res: Response,
@@ -61,7 +61,7 @@ export const getStockMovementsByProduct = async (
   }
 };
 
-// Create stock movement
+// create stock movement
 export const createStockMovement = async (
   req: Request,
   res: Response,

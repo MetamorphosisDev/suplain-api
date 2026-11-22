@@ -22,7 +22,7 @@ import { authorize } from "../middleware/role.middleware.js";
 
 const router = Router();
 
-// ORDERS
+// orders
 router.get("/", getOrders);
 router.get("/:id", getOrderById);
 router.post("/", authorize("owner"), createOrder);
@@ -30,13 +30,13 @@ router.patch("/:id/status", authorize("supplier"), updateOrderStatus);
 router.patch("/:id/notes", authorize("owner"), updateOrderNotes);
 router.patch("/:id/cancel", authorize("owner"), cancelOrder);
 
-// ORDER ITEMS
+// order items
 router.get("/:id/items", getOrderItems);
 router.post("/:id/items", authorize("owner"), createOrderItems);
 router.patch("/items/:itemId", authorize("owner"), updateOrderItem);
 router.delete("/items/:itemId", authorize("owner"), deleteOrderItem);
 
-// ORDER STATUS HISTORY
+// order status history
 router.get("/:id/status-history", getOrderStatusHistories);
 
 export default router;

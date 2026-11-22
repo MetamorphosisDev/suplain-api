@@ -2,7 +2,7 @@
 import { pool } from "../config/db.js";
 import { snap, midtransTransaction } from "../config/midtrans.js";
 
-// CREATE PAYMENT
+// create payment
 
 export const createPaymentService = async (
   orderId: number,
@@ -101,7 +101,7 @@ export const createPaymentService = async (
   return result.rows[0];
 };
 
-// GET PAYMENT
+// get payment
 export const getPaymentByOrderService = async (
   orderId: number,
   userId: string
@@ -124,7 +124,7 @@ export const getPaymentByOrderService = async (
   return result.rows[0];
 };
 
-// MIDTRANS NOTIFICATION
+// midtrans notification
 export const handlePaymentNotificationService = async (
   notification: Record<string, unknown>
 ) => {

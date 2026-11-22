@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-// Create business information
+// create business information
 export const createBusinessInformationSchema = z.object({
   business_story: z.string(),
 
@@ -33,7 +33,7 @@ export const createBusinessInformationSchema = z.object({
   business_goals: z.string(),
 });
 
-// Type
+// type
 export type CreateBusinessInformationInput = z.infer<
   typeof createBusinessInformationSchema
 >;

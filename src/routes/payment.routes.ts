@@ -11,10 +11,10 @@ import { authorize } from "../middleware/role.middleware.js";
 
 const router = Router();
 
-// MIDTRANS WEBHOOK (PUBLIC)
+// midtrans webhook (public)
 router.post("/notification", midtransNotification);
 
-// CREATE PAYMENT (OWNER)
+// create payment (owner)
 router.post(
   "/:orderId",
   authMiddleware,
@@ -22,7 +22,7 @@ router.post(
   createPayment
 );
 
-// GET PAYMENT (OWNER / SUPPLIER TERKAIT)
+// get payment (owner / supplier terkait)
 router.get(
   "/:orderId",
   authMiddleware,

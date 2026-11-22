@@ -34,15 +34,15 @@ import { rateLimitAcces } from "../middleware/settings/rate-limit.middleware.js"
 
 const router = Router();
 
-// CATEGORIES
+// categories
 router.get("/categories", rateLimitAcces(5, "Terlalu banyak percobaan"), getAllCategories);
 router.get("/categories/:id", rateLimitAcces(5, "Terlalu banyak percobaan"), getCategoryById);
 
-// PRODUCT UNITS
+// product units
 router.get("/product-units", rateLimitAcces(10, "Terlalu banyak percobaan"), getAllProductUnits);
 router.get("/product-units/:id", rateLimitAcces(10, "Terlalu banyak percobaan"), getProductUnitsById);
 
-// PRODUCTS
+// products
 router.get("/product", getAllProduct);
 router.get("/product/category/:categoryId", getProductByCategory);
 router.get("/product/supplier/:supplierId", authorize("owner"), getProductsBySupplier);
@@ -77,7 +77,7 @@ router.delete(
   deleteProduct
 );
 
-// STOCK MOVEMENTS
+// stock movements
 router.get(
   "/stock-movements",
   authorize("supplier"),

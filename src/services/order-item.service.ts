@@ -7,7 +7,7 @@ import type {
   UpdateOrderItemInput,
 } from "../validations/order-item.validation.js";
 
-// Calculate order total
+// calculate order total
 const updateOrderTotal = async (client: PoolClient, orderId: string) => {
   await client.query(
     `
@@ -23,7 +23,7 @@ const updateOrderTotal = async (client: PoolClient, orderId: string) => {
   );
 };
 
-// Get all order items
+// get all order items
 export const getOrderItemsService = async (orderId: string) => {
   const result = await pool.query(
     `
@@ -38,7 +38,7 @@ export const getOrderItemsService = async (orderId: string) => {
   return result.rows;
 };
 
-// Create order items
+// create order items
 export const createOrderItemsService = async (
   orderId: string,
   data: CreateOrderItemsInput
@@ -48,7 +48,7 @@ export const createOrderItemsService = async (
   try {
     await client.query("BEGIN");
 
-    // Check order
+    // check order
     const orderResult = await client.query(
       `
       SELECT id
@@ -63,7 +63,7 @@ export const createOrderItemsService = async (
       throw new Error("Pesanan tidak ditemukan atau tidak dapat diubah.");
     }
 
-    // Insert order items
+    // insert order items
     const result = await client.query(
       `
       INSERT INTO order_items (
@@ -109,7 +109,7 @@ export const createOrderItemsService = async (
   }
 };
 
-// Update order item quantity
+// update order item quantity
 export const updateOrderItemService = async (
   orderItemId: string,
   buyerId: string,
@@ -156,7 +156,7 @@ export const updateOrderItemService = async (
   }
 };
 
-// Delete order item
+// delete order item
 export const deleteOrderItemService = async (
   orderItemId: string,
   buyerId: string

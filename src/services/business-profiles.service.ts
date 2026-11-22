@@ -2,7 +2,7 @@
 import { pool } from "../config/db.js";
 import type { CreateBusinessProfileInput } from "../validations/bussiness-profile.validation.js";
 
-// GET HOMEPAGE
+// get homepage
 export const getHomeBusinessProfilesService = async () => {
   const result = await pool.query(
     `
@@ -24,7 +24,7 @@ export const getHomeBusinessProfilesService = async () => {
   return result.rows;
 };
 
-// GET ALL
+// get all
 export const getAllBusinessProfilesService = async () => {
   const result = await pool.query(
     `
@@ -61,7 +61,7 @@ export const getAllBusinessProfilesService = async () => {
   return result.rows;
 };
 
-// GET BY ID
+// get by id
 export const getBusinessProfileByIdService = async (
   businessId: string
 ) => {
@@ -78,7 +78,7 @@ export const getBusinessProfileByIdService = async (
   return result.rows[0] || null;
 };
 
-// CREATE
+// create
 export const createBusinessProfileService = async (
   userId: string,
   data: CreateBusinessProfileInput
@@ -142,7 +142,7 @@ export const createBusinessProfileService = async (
   return result.rows[0] || null;
 };
 
-// UPDATE
+// update
 export const updateBusinessProfileService = async (
   businessId: string,
   userId: string,
@@ -205,7 +205,7 @@ export const updateBusinessProfileService = async (
   return result.rows[0] || null;
 };
 
-// Delete
+// delete
 export const deleteBusinessProfileService = async (
   businessId: string,
   userId: string

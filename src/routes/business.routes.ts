@@ -22,7 +22,7 @@ const businessImageFields = uploadImage.fields([
   { name: "business_image", maxCount: 1 },
 ]);
 
-// Business profiles
+// business profiles
 router.get("/home", getHomeProfile);
 router.get("/", getAllBusinessProfiles);
 router.get("/:id", getBusinessProfileById);
@@ -51,7 +51,7 @@ router.delete(
 );
 
 
-// Business information 
+// business information 
 router.post(
   "/information",
   authorize("supplier"),

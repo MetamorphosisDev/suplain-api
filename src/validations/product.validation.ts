@@ -1,7 +1,7 @@
 
 import { z } from "zod";
 
-// Create product
+// create product
 export const createProductSchema = z.object({
   category_id: z
     .number()
@@ -48,10 +48,10 @@ export const createProductSchema = z.object({
     .default(true),
 });
 
-// Update product
+// update product
 export const updateProductSchema = createProductSchema.partial();
 
-// Update product stock
+// update product stock
 export const updateProductStockSchema = z.object({
   stock: z
     .number()
@@ -59,7 +59,7 @@ export const updateProductStockSchema = z.object({
 });
 
 
-// Types
+// types
 export type CreateProductInput = z.infer<
   typeof createProductSchema
 >;

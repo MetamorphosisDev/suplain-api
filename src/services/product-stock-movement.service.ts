@@ -2,7 +2,7 @@
 import { pool } from "../config/db.js";
 import type { CreateStockMovementInput } from "../validations/product-stock-movement.validation.js";
 
-// Get all stock movements
+// get all stock movements
 export const getStockMovementsService = async (supplierId: string) => {
   const result = await pool.query(
     `
@@ -20,7 +20,7 @@ export const getStockMovementsService = async (supplierId: string) => {
   return result.rows;
 };
 
-// Get stock movements by product
+// get stock movements by product
 export const getStockMovementsByProductService = async (
   productCode: string,
   supplierId: string
@@ -42,13 +42,13 @@ export const getStockMovementsByProductService = async (
   return result.rows;
 };
 
-// Create stock movement
+// create stock movement
 export const createStockMovementService = async (
   supplierId: string,
   userId: string,
   data: CreateStockMovementInput
 ) => {
-  // Get product
+  // get product
   const productResult = await pool.query(
     `
     SELECT code, stock
@@ -65,13 +65,13 @@ export const createStockMovementService = async (
 
   if (stockAfter < 0) return null;
 
-  // Update product stock
+  // update product stock
   await pool.query(
     `UPDATE products SET stock = $1 WHERE code = $2`,
     [stockAfter, data.product_code]
   );
 
-  // Insert stock movement
+  // insert stock movement
   const result = await pool.query(
     `
     INSERT INTO product_stock_movements (

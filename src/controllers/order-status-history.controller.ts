@@ -3,7 +3,7 @@ import type { Request, Response, NextFunction } from "express";
 import { sendSuccess, sendError } from "../utils/response.js";
 import { getOrderStatusHistoriesService } from "../services/order-status-history.service.js";
 
-// Get order status histories
+// get order status histories
 export const getOrderStatusHistories = async (
   req: Request,
   res: Response,

@@ -5,7 +5,7 @@ import type {
   UpdateProductInput,
 } from "../validations/product.validation.js";
 
-// Get all available products (Owner)
+// get all available products (owner)
 export const getAllProductService = async () => {
   const result = await pool.query(`
     SELECT
@@ -30,7 +30,7 @@ export const getAllProductService = async () => {
   return result.rows;
 };
 
-// Get products by supplier (Owner)
+// get products by supplier (owner)
 export const getAllProductByBusinessProfilesOwnerService = async (
   businessId: string
 ) => {
@@ -61,7 +61,7 @@ export const getAllProductByBusinessProfilesOwnerService = async (
   return result.rows;
 };
 
-// Get product by ID
+// get product by id
 export const getProductByIdService = async (code: string) => {
   const result = await pool.query(
     `
@@ -89,7 +89,7 @@ export const getProductByIdService = async (code: string) => {
   return result.rows[0] ?? null;
 };
 
-// Get products by category
+// get products by category
 export const getProductByCategoryService = async (
   categoryId: string
 ) => {
@@ -120,7 +120,7 @@ export const getProductByCategoryService = async (
   return result.rows;
 };
 
-// Get all supplier products
+// get all supplier products
 export const getAllProductByBusinessProfilesSupplierService = async (
   businessId: string
 ) => {
@@ -151,8 +151,8 @@ export const getAllProductByBusinessProfilesSupplierService = async (
   return result.rows;
 };
 
-// Suplier
-// Create product
+// suplier
+// create product
 export const createProductService = async (
   supplierId: string,
   data: CreateProductInput
@@ -191,7 +191,7 @@ export const createProductService = async (
   return result.rows[0] ?? null;
 };
 
-// Update product
+// update product
 export const updateProductService = async (
   code: string,
   supplierId: string,
@@ -234,7 +234,7 @@ export const updateProductService = async (
   return result.rows[0] ?? null;
 };
 
-// Update product stock
+// update product stock
 export const updateProductStockService = async (
   code: string,
   supplierId: string,
@@ -257,7 +257,7 @@ export const updateProductStockService = async (
   return result.rows[0] ?? null;
 };
 
-// Delete product (Soft Delete)
+// delete product (soft delete)
 export const deleteProductService = async (
   code: string,
   supplierId: string

@@ -2,7 +2,7 @@
 import { pool } from "../config/db.js";
 import type { CreateOrderStatusHistoryInput } from "../validations/order-status-history.validation.js";
 
-// Get order status histories
+// get order status histories
 export const getOrderStatusHistoriesService = async (
   orderId: string,
   userId: string,
@@ -26,7 +26,7 @@ export const getOrderStatusHistoriesService = async (
   return result.rows;
 };
 
-// Create order status history
+// create order status history
 export const createOrderStatusHistoryService = async (
   changedBy: string,
   data: CreateOrderStatusHistoryInput

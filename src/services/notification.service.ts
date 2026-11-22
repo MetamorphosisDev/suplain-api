@@ -1,6 +1,6 @@
 import { pool } from "../config/db.js";
 
-// Create notification
+// create notification
 export const createNotificationService = async (
   userId: string,
   title: string,
@@ -32,7 +32,7 @@ export const createNotificationService = async (
   return result.rows[0];
 };
 
-// Get my notifications
+// get my notifications
 export const getMyNotificationsService = async (userId: string) => {
   const result = await pool.query(
     `
@@ -47,7 +47,7 @@ export const getMyNotificationsService = async (userId: string) => {
   return result.rows;
 };
 
-// Get my notification by ID
+// get my notification by id
 export const getMyNotificationByIdService = async (
   notificationId: string,
   userId: string

@@ -10,7 +10,7 @@ import {
 import { paymentOrderIdSchema } from "../validations/payment.validation.js";
 import { sendSuccess, sendError } from "../utils/response.js";
 
-// CREATE PAYMENT
+// create payment
 export const createPayment = async (
   req: Request,
   res: Response,
@@ -34,7 +34,7 @@ export const createPayment = async (
   }
 };
 
-// GET PAYMENT
+// get payment
 export const getPaymentByOrder = async (
   req: Request,
   res: Response,
@@ -58,7 +58,7 @@ export const getPaymentByOrder = async (
   }
 };
 
-// MIDTRANS NOTIFICATION
+// midtrans notification
 export const midtransNotification = async (
   req: Request,
   res: Response,

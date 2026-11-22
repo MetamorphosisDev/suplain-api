@@ -7,7 +7,7 @@ import { createBusinessInformationService } from "../services/business-informati
 import { createBusinessInformationSchema } from "../validations/business-information.validation.js";
 import { sendSuccess, sendError } from "../utils/response.js";
 
-// Create business information
+// create business information
 export const createBusinessInformation = async (
   req: Request,
   res: Response,
@@ -24,7 +24,7 @@ export const createBusinessInformation = async (
       );
     }
 
-    // Get business profile ID from authenticated user
+    // get business profile id from authenticated user
     const businessResult = await pool.query(
       `
       SELECT id

@@ -1,13 +1,13 @@
 
 import { z } from "zod";
 
-// Order status
+// order status
 const orderStatus = z.enum(
   ["pending", "confirmed", "rejected", "completed", "cancelled"],
   "Status pesanan tidak valid"
 );
 
-// Create order status history
+// create order status history
 export const createOrderStatusHistorySchema = z.object({
   order_id: z
     .number()
@@ -24,7 +24,7 @@ export const createOrderStatusHistorySchema = z.object({
     .optional(),
 });
 
-// Types
+// types
 export type CreateOrderStatusHistoryInput = z.infer<
   typeof createOrderStatusHistorySchema
 >;

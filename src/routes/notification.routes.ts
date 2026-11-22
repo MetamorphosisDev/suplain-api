@@ -7,10 +7,10 @@ import {
 
 const router = Router();
 
-// GET ALL MY NOTIFICATIONS
+// get all my notifications
 router.get("/", getMyNotifications);
 
-// GET MY NOTIFICATION BY ID
+// get my notification by id
 router.get("/:id", getMyNotificationById);
 
 export default router;
