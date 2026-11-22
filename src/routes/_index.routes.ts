@@ -1,8 +1,10 @@
 
 import { Router } from "express";
+
 import { databaseTest } from "../controllers/health.js";
 import { midtransNotification } from "../controllers/payment.controller.js";
 
+import { authMiddleware } from "../middleware/auth.middleware.js";
 
 import authRouter from "./auth.routes.js";
 import accountRouter from "./profile.routes.js";
@@ -18,19 +20,16 @@ import productStockMovementRoutes from "./product-stock-movement.routes.js";
 import paymentRouter from "./payment.routes.js";
 import notificationRouter from "./notification.routes.js";
 
-
-import { authMiddleware } from "../middleware/auth.middleware.js";
-
 const router = Router();
 
 // HEALTH
 router.get("/test-db", databaseTest);
 
-// MIDTRANS WEBHOOK
-router.post("/payments/notification", midtransNotification);
-
 // AUTH
 router.use("/auth", authRouter);
+
+// MIDTRANS WEBHOOK
+router.post("/payments/notification", midtransNotification);
 
 // AUTHENTICATION
 router.use(authMiddleware);
@@ -55,11 +54,10 @@ router.use("/orders", orderRouter);
 router.use("/orders", orderItemRoutes);
 router.use("/orders", orderStatusHistoryRoutes);
 
-// PAYMENT (PROTECTED)
+// PAYMENT
 router.use("/payments", paymentRouter);
 
-// NOTIFICATIONS
+// NOTIFICATION
 router.use("/notifications", notificationRouter);
-
 
 export default router;
