@@ -7,34 +7,38 @@ import { authMiddleware } from "../middleware/auth.middleware.js";
 
 import authRouter from "./auth.routes.js";
 import profileRouter from "./profile.routes.js";
-import businessRouter from "./business.routes.js";
-import catalogRouter from "./catalog.routes.js";
+import { businessProfilesRouter, businessInformationRouter } from "./business.routes.js";
+import { categoriesRouter, productUnitsRouter, productsRouter, stockMovementsRouter } from "./catalog.routes.js";
 import orderRouter from "./order.routes.js";
 import paymentRouter from "./payment.routes.js";
 import notificationRouter from "./notification.routes.js";
 
 const router = Router();
 
-// HEALTH CHECK
+// HEALTH
 router.get("/test-db", databaseTest);
 
-// AUTH (public)
+// AUTH
 router.use("/auth", authRouter);
 
-// MIDTRANS WEBHOOK — must stay public (before auth middleware)
+// MIDTRANS WEBHOOK
 router.post("/payments/notification", midtransNotification);
 
-// JWT authentication required below this point
+// AUTHENTICATION
 router.use(authMiddleware);
 
 // PROFILE
 router.use("/profile", profileRouter);
 
 // BUSINESS
-router.use("/business", businessRouter);
+router.use("/business-profile", businessProfilesRouter);
+router.use("/business-information", businessInformationRouter);
 
 // CATALOG
-router.use("/catalog", catalogRouter);
+router.use("/categories", categoriesRouter);
+router.use("/product-units", productUnitsRouter);
+router.use("/product", productsRouter);
+router.use("/stock-movements", stockMovementsRouter);
 
 // ORDER
 router.use("/orders", orderRouter);
