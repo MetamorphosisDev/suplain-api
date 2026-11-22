@@ -16,6 +16,7 @@ import {
 } from "../services/order.service.js";
 import { sendSuccess, sendError } from "../utils/response.js";
 
+
 // Get all orders
 export const getOrders = async (
   req: Request,
@@ -84,7 +85,12 @@ export const createOrder = async (
 
     const order = await createOrderService(id, validation.data);
 
-    return sendSuccess(res, 201, "Pesanan berhasil dibuat.", order);
+    return sendSuccess(
+      res,
+      201,
+      "Pesanan berhasil dibuat.",
+      order
+    );
   } catch (error) {
     next(error);
   }

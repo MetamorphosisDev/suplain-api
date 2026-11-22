@@ -1,9 +1,6 @@
 
 import { pool } from "../config/db.js";
-
-import {
-  createNotificationService,
-} from "./notification.service.js";
+import { createNotificationService } from "./notification.service.js";
 import { createOrderStatusHistoryService } from "./order-status-history.service.js";
 
 import type {
@@ -85,8 +82,7 @@ export const getOrderByIdService = async (
     WHERE id = $1
       AND (
         ($2 = 'owner' AND buyer_id = $3)
-        OR
-        ($2 = 'supplier' AND supplier_id = $3)
+        OR ($2 = 'supplier' AND supplier_id = $3)
       )
     `,
     [orderId, role, userId]
@@ -95,37 +91,115 @@ export const getOrderByIdService = async (
   return result.rows[0] ?? null;
 };
 
-// Create order
+// Create order with items
 export const createOrderService = async (
   buyerId: string,
   data: CreateOrderInput
 ) => {
-  const result = await pool.query(
-    `
-    INSERT INTO orders (
-      buyer_id,
-      supplier_id,
-      total_price,
-      notes
-    )
-    VALUES ($1, $2, 0, $3)
-    RETURNING *
-    `,
-    [buyerId, data.supplier_id, data.notes ?? null]
-  );
+  const client = await pool.connect();
+  let transactionStarted = false;
 
-  const order = result.rows[0];
+  try {
+    await client.query("BEGIN");
+    transactionStarted = true;
 
-  // Notify supplier
-  await createNotificationService(
-    order.supplier_id,
-    "Pesanan Baru",
-    "Kamu menerima pesanan baru dari pemilik UMKM.",
-    "new_order",
-    order.id
-  );
+    // Create order
+    const orderResult = await client.query(
+      `
+      INSERT INTO orders (
+        buyer_id,
+        supplier_id,
+        total_price,
+        notes
+      )
+      VALUES ($1, $2, 0, $3)
+      RETURNING *
+      `,
+      [buyerId, data.supplier_id, data.notes ?? null]
+    );
 
-  return order;
+    const order = orderResult.rows[0];
+
+    // Insert order items
+    const itemsResult = await client.query(
+      `
+      INSERT INTO order_items (
+        order_id,
+        product_code,
+        product_name,
+        unit_name,
+        unit_price,
+        quantity,
+        subtotal
+      )
+      SELECT
+        $1,
+        p.code,
+        p.name,
+        u.name,
+        p.price,
+        item.quantity,
+        ROUND(p.price * item.quantity)
+      FROM jsonb_to_recordset($2::jsonb)
+        AS item(product_code VARCHAR(20), quantity NUMERIC(12,3))
+      JOIN products p ON p.code = item.product_code
+      JOIN product_units u ON u.id = p.unit_id
+      RETURNING *
+      `,
+      [order.id, JSON.stringify(data.items)]
+    );
+
+    // Validate inserted items
+    if (itemsResult.rows.length !== data.items.length) {
+      throw new Error("Satu atau lebih produk tidak ditemukan.");
+    }
+
+    // Calculate order total
+    const totalResult = await client.query(
+      `
+      UPDATE orders
+      SET total_price = (
+        SELECT COALESCE(SUM(subtotal), 0)
+        FROM order_items
+        WHERE order_id = $1
+      )
+      WHERE id = $1
+      RETURNING *
+      `,
+      [order.id]
+    );
+
+    const updatedOrder = totalResult.rows[0];
+
+    await client.query("COMMIT");
+    transactionStarted = false;
+
+    // Notify supplier after successful transaction
+    try {
+      await createNotificationService(
+        String(order.supplier_id),
+        "Pesanan Baru",
+        "Kamu menerima pesanan baru dari pemilik UMKM.",
+        "new_order",
+        Number(order.id)
+      );
+    } catch (error) {
+      console.error("Gagal mengirim notifikasi pesanan baru:", error);
+    }
+
+    return {
+      ...updatedOrder,
+      order_items: itemsResult.rows,
+    };
+  } catch (error) {
+    if (transactionStarted) {
+      await client.query("ROLLBACK");
+    }
+
+    throw error;
+  } finally {
+    client.release();
+  }
 };
 
 // Update order status by supplier
@@ -134,73 +208,135 @@ export const updateOrderStatusService = async (
   supplierId: string,
   status: UpdateOrderStatusInput
 ) => {
-  const result = await pool.query(
-    `
-    UPDATE orders
-    SET
-      status = $1,
-      completed_at = CASE
-        WHEN $1 = 'completed' THEN NOW()
-        ELSE NULL
-      END
-    WHERE id = $2
-      AND supplier_id = $3
-      AND (
-        (status = 'pending' AND $1 IN ('confirmed', 'rejected'))
-        OR
-        (status = 'confirmed' AND $1 = 'completed')
-      )
-    RETURNING *
-    `,
-    [status, orderId, supplierId]
-  );
+  const client = await pool.connect();
 
-  const order = result.rows[0];
+  // Cast orderId to number since orders.id is BIGINT
+  const orderIdNum = parseInt(orderId, 10);
+  if (isNaN(orderIdNum)) {
+    throw new Error("Invalid order ID");
+  }
 
-  if (!order) return null;
+  let updatedOrder: Record<string, unknown> | null = null;
 
-  // Record status history
-  await createOrderStatusHistoryService(
-    supplierId,
-    {
-      order_id: Number(order.id),
-      previous_status: "pending",
-      new_status: status,
+  try {
+    await client.query("BEGIN");
+
+    // Get current order
+    const currentResult = await client.query(
+      `
+      SELECT id, buyer_id, status
+      FROM orders
+      WHERE id = $1
+        AND supplier_id = $2
+      FOR UPDATE
+      `,
+      [orderIdNum, supplierId]
+    );
+
+    const currentOrder = currentResult.rows[0];
+
+    if (!currentOrder) {
+      await client.query("ROLLBACK");
+      return null;
     }
-  );
 
-  // Notify buyer based on order status
-  if (status === "confirmed") {
-    await createNotificationService(
-      order.buyer_id,
-      "Pesanan Dikonfirmasi",
-      "Supplier telah mengonfirmasi pesanan kamu.",
-      "order_confirmed",
-      order.id
+    const previousStatus = currentOrder.status;
+
+    // Validate status transition
+    const isValidTransition =
+      (previousStatus === "pending" &&
+        (status === "confirmed" || status === "rejected")) ||
+      (previousStatus === "confirmed" && status === "completed");
+
+    if (!isValidTransition) {
+      await client.query("ROLLBACK");
+      return null;
+    }
+
+    // Update order status
+    const result = await client.query(
+      `
+      UPDATE orders
+      SET
+        status = $1::varchar,
+        completed_at = CASE
+          WHEN $1::varchar = 'completed' THEN NOW()
+          ELSE NULL
+        END
+      WHERE id = $2
+      RETURNING *
+      `,
+      [status, orderIdNum]
     );
+
+    updatedOrder = result.rows[0];
+
+    // Save status history
+    await client.query(
+      `
+      INSERT INTO order_status_histories (
+        order_id,
+        previous_status,
+        new_status,
+        changed_by
+      )
+      VALUES ($1, $2, $3, $4)
+      `,
+      [orderIdNum, previousStatus, status, supplierId]
+    );
+
+    await client.query("COMMIT");
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
   }
 
-  if (status === "rejected") {
+  if (!updatedOrder) return null;
+
+  // Notification messages
+  const notifications: Record<
+    UpdateOrderStatusInput,
+    {
+      title: string;
+      message: string;
+      type: "order_confirmed" | "order_rejected" | "order_completed";
+    }
+  > = {
+    confirmed: {
+      title: "Pesanan Dikonfirmasi",
+      message: "Supplier telah mengonfirmasi pesanan kamu.",
+      type: "order_confirmed",
+    },
+    rejected: {
+      title: "Pesanan Ditolak",
+      message: "Maaf, supplier menolak pesanan kamu.",
+      type: "order_rejected",
+    },
+    completed: {
+      title: "Pesanan Selesai",
+      message: "Pesanan kamu telah diselesaikan oleh supplier.",
+      type: "order_completed",
+    },
+  };
+
+  const notification = notifications[status];
+
+  // Notify buyer
+  try {
     await createNotificationService(
-      order.buyer_id,
-      "Pesanan Ditolak",
-      "Maaf, supplier menolak pesanan kamu.",
-      "order_rejected",
-      order.id
+      String(updatedOrder.buyer_id),
+      notification.title,
+      notification.message,
+      notification.type,
+      Number(updatedOrder.id)
     );
+  } catch (error) {
+    console.error("Gagal mengirim notifikasi perubahan status:", error);
   }
 
-  if (status === "completed") {
-    await createNotificationService(
-      order.buyer_id,
-      "Pesanan Selesai",
-      "Pesanan kamu telah diselesaikan oleh supplier.",
-      "order_completed",
-      order.id
-    );
-  }
-
-  return order;
+  return updatedOrder;
 };
 
 // Update order notes by buyer
@@ -248,23 +384,24 @@ export const cancelOrderService = async (
   if (!order) return null;
 
   // Record status history
-  await createOrderStatusHistoryService(
-    buyerId,
-    {
-      order_id: Number(order.id),
-      previous_status: "pending",
-      new_status: "cancelled",
-    }
-  );
+  await createOrderStatusHistoryService(buyerId, {
+    order_id: Number(order.id),
+    previous_status: "pending",
+    new_status: "cancelled",
+  });
 
   // Notify supplier
-  await createNotificationService(
-    order.supplier_id,
-    "Pesanan Dibatalkan",
-    "Owner telah membatalkan pesanan.",
-    "order_cancelled",
-    order.id
-  );
+  try {
+    await createNotificationService(
+      String(order.supplier_id),
+      "Pesanan Dibatalkan",
+      "Owner telah membatalkan pesanan.",
+      "order_cancelled",
+      Number(order.id)
+    );
+  } catch (error) {
+    console.error("Gagal mengirim notifikasi pembatalan:", error);
+  }
 
   return order;
 };
