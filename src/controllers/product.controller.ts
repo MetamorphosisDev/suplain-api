@@ -227,8 +227,10 @@ export const updateProductStock = async (
   next: NextFunction
 ) => {
   try {
+    // Pass the raw value to Zod instead of pre-converting with Number().
+    // Number(null) would silently coerce to 0 and bypass type validation.
     const validation = updateProductStockSchema.safeParse({
-      stock: Number(req.body.stock),
+      stock: req.body.stock,
     });
 
     if (!validation.success) {

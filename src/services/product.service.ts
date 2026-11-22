@@ -7,48 +7,24 @@ import type {
 
 // get all available products (owner)
 export const getAllProductService = async () => {
-  const result = await pool.query(`
-    SELECT
-      code,
-      supplier_id,
-      category_id,
-      unit_id,
-      name,
-      description,
-      price,
-      stock,
-      minimum_order_quantity,
-      image_url,
-      created_at,
-      updated_at
+  const { rows } = await pool.query(`
+    SELECT *
     FROM products
     WHERE is_active = TRUE
       AND is_available = TRUE
     ORDER BY created_at DESC
   `);
 
-  return result.rows;
+  return rows;
 };
 
 // get products by supplier (owner)
 export const getAllProductByBusinessProfilesOwnerService = async (
   businessId: string
 ) => {
-  const result = await pool.query(
+  const { rows } = await pool.query(
     `
-    SELECT
-      code,
-      supplier_id,
-      category_id,
-      unit_id,
-      name,
-      description,
-      price,
-      stock,
-      minimum_order_quantity,
-      image_url,
-      created_at,
-      updated_at
+    SELECT *
     FROM products
     WHERE supplier_id = $1
       AND is_active = TRUE
@@ -58,26 +34,14 @@ export const getAllProductByBusinessProfilesOwnerService = async (
     [businessId]
   );
 
-  return result.rows;
+  return rows;
 };
 
 // get product by id
 export const getProductByIdService = async (code: string) => {
-  const result = await pool.query(
+  const { rows } = await pool.query(
     `
-    SELECT
-      code,
-      supplier_id,
-      category_id,
-      unit_id,
-      name,
-      description,
-      price,
-      stock,
-      minimum_order_quantity,
-      image_url,
-      created_at,
-      updated_at
+    SELECT *
     FROM products
     WHERE code = $1
       AND is_active = TRUE
@@ -86,28 +50,14 @@ export const getProductByIdService = async (code: string) => {
     [code]
   );
 
-  return result.rows[0] ?? null;
+  return rows[0] ?? null;
 };
 
 // get products by category
-export const getProductByCategoryService = async (
-  categoryId: string
-) => {
-  const result = await pool.query(
+export const getProductByCategoryService = async (categoryId: string) => {
+  const { rows } = await pool.query(
     `
-    SELECT
-      code,
-      supplier_id,
-      category_id,
-      unit_id,
-      name,
-      description,
-      price,
-      stock,
-      minimum_order_quantity,
-      image_url,
-      created_at,
-      updated_at
+    SELECT *
     FROM products
     WHERE category_id = $1
       AND is_active = TRUE
@@ -117,29 +67,16 @@ export const getProductByCategoryService = async (
     [categoryId]
   );
 
-  return result.rows;
+  return rows;
 };
 
 // get all supplier products
 export const getAllProductByBusinessProfilesSupplierService = async (
   businessId: string
 ) => {
-  const result = await pool.query(
+  const { rows } = await pool.query(
     `
-    SELECT
-      code,
-      supplier_id,
-      category_id,
-      unit_id,
-      name,
-      description,
-      price,
-      stock,
-      minimum_order_quantity,
-      image_url,
-      is_available,
-      created_at,
-      updated_at
+    SELECT *
     FROM products
     WHERE supplier_id = $1
       AND is_active = TRUE
@@ -148,28 +85,20 @@ export const getAllProductByBusinessProfilesSupplierService = async (
     [businessId]
   );
 
-  return result.rows;
+  return rows;
 };
 
-// suplier
 // create product
 export const createProductService = async (
   supplierId: string,
   data: CreateProductInput
 ) => {
-  const result = await pool.query(
+  const { rows } = await pool.query(
     `
     INSERT INTO products (
-      supplier_id,
-      category_id,
-      unit_id,
-      name,
-      description,
-      price,
-      stock,
-      minimum_order_quantity,
-      image_url,
-      is_available
+      supplier_id, category_id, unit_id, name,
+      description, price, stock, minimum_order_quantity,
+      image_url, is_available
     )
     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
     RETURNING *
@@ -188,16 +117,59 @@ export const createProductService = async (
     ]
   );
 
-  return result.rows[0] ?? null;
+  const product = rows[0];
+
+  // save initial stock history
+  if (Number(product.stock) > 0) {
+    await pool.query(
+      `
+      INSERT INTO product_stock_movements (
+        product_code, movement_type, quantity_change,
+        stock_before, stock_after, created_by
+      )
+      VALUES ($1, $2, $3, $4, $5, $6)
+      `,
+      [
+        product.code,
+        "initial_stock",
+        product.stock,
+        0,
+        product.stock,
+        supplierId,
+      ]
+    );
+  }
+
+  return product;
 };
 
-// update product
+// update product -- count stock product
 export const updateProductService = async (
   code: string,
   supplierId: string,
   data: UpdateProductInput
 ) => {
-  const result = await pool.query(
+  // get current product
+  const productResult = await pool.query(
+    `
+    SELECT stock
+    FROM products
+    WHERE code = $1
+      AND supplier_id = $2
+      AND is_active = TRUE
+    `,
+    [code, supplierId]
+  );
+
+  if (productResult.rows.length === 0) {
+    return null;
+  }
+
+  const stockBefore = Number(productResult.rows[0].stock);
+  const stockAfter = data.stock ?? stockBefore;
+
+  // update product data
+  const { rows } = await pool.query(
     `
     UPDATE products
     SET
@@ -231,7 +203,28 @@ export const updateProductService = async (
     ]
   );
 
-  return result.rows[0] ?? null;
+  // save stock history only when stock changes
+  if (stockBefore !== stockAfter) {
+    await pool.query(
+      `
+      INSERT INTO product_stock_movements (
+        product_code, movement_type, quantity_change,
+        stock_before, stock_after, created_by
+      )
+      VALUES ($1, $2, $3, $4, $5, $6)
+      `,
+      [
+        code,
+        "adjustment",
+        stockAfter - stockBefore,
+        stockBefore,
+        stockAfter,
+        supplierId,
+      ]
+    );
+  }
+
+  return rows[0] ?? null;
 };
 
 // update product stock
@@ -240,29 +233,15 @@ export const updateProductStockService = async (
   supplierId: string,
   stock: number
 ) => {
-  const result = await pool.query(
-    `
-    UPDATE products
-    SET
-      stock = $1,
-      updated_at = NOW()
-    WHERE code = $2
-      AND supplier_id = $3
-      AND is_active = TRUE
-    RETURNING *
-    `,
-    [stock, code, supplierId]
-  );
-
-  return result.rows[0] ?? null;
+  return updateProductService(code, supplierId, { stock });
 };
 
-// delete product (soft delete)
+// delete product
 export const deleteProductService = async (
   code: string,
   supplierId: string
 ) => {
-  const result = await pool.query(
+  const { rows } = await pool.query(
     `
     UPDATE products
     SET
@@ -276,5 +255,5 @@ export const deleteProductService = async (
     [code, supplierId]
   );
 
-  return result.rows[0] ?? null;
+  return rows[0] ?? null;
 };

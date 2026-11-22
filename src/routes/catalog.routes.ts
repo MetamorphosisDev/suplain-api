@@ -1,3 +1,4 @@
+
 import { Router } from "express";
 
 import {
@@ -25,8 +26,7 @@ import {
 import {
   getStockMovements,
   getStockMovementsByProduct,
-  createStockMovement,
-} from "../controllers/product-stock-movement.js";
+} from "../controllers/product-stock-movement.controller.js";
 
 import { authorize } from "../middleware/role.middleware.js";
 import { uploadImage } from "../middleware/upload.middleware.js";
@@ -88,12 +88,6 @@ router.get(
   "/stock-movements/:productCode",
   authorize("supplier"),
   getStockMovementsByProduct
-);
-
-router.post(
-  "/stock-movements",
-  authorize("supplier"),
-  createStockMovement
 );
 
 export default router;

@@ -35,10 +35,7 @@ router.use("/business-profile", businessRouter);
 router.use("/business-information", businessRouter);
 
 // catalog
-router.use("/categories", catalogRouter);
-router.use("/product-units", catalogRouter);
-router.use("/product", catalogRouter);
-router.use("/stock-movements", catalogRouter);
+router.use("/catalog", catalogRouter);
 
 // order
 router.use("/orders", orderRouter);

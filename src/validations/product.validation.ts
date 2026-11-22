@@ -49,7 +49,19 @@ export const createProductSchema = z.object({
 });
 
 // update product
-export const updateProductSchema = createProductSchema.partial();
+// Create a fresh schema for updates without the stock default
+// stock default(0) would override existing stock when not provided
+export const updateProductSchema = z.object({
+  category_id: createProductSchema.shape.category_id.optional(),
+  unit_id: createProductSchema.shape.unit_id.optional(),
+  name: createProductSchema.shape.name.optional(),
+  description: createProductSchema.shape.description.optional(),
+  price: createProductSchema.shape.price.optional(),
+  stock: z.number().min(0, "Stok tidak boleh negatif").optional(),
+  minimum_order_quantity: createProductSchema.shape.minimum_order_quantity.optional(),
+  image_url: createProductSchema.shape.image_url.optional(),
+  is_available: createProductSchema.shape.is_available.optional(),
+});
 
 // update product stock
 export const updateProductStockSchema = z.object({

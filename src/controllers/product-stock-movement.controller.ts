@@ -1,4 +1,3 @@
-
 import type { Request, Response, NextFunction } from "express";
 import { createStockMovementSchema } from "../validations/product-stock-movement.validation.js";
 import {
@@ -15,16 +14,11 @@ export const getStockMovements = async (
   next: NextFunction
 ) => {
   try {
-    const { id } = req.user!;
+    const supplierId = req.user!.id;
 
-    const movements = await getStockMovementsService(id);
+    const movements = await getStockMovementsService(supplierId);
 
-    return sendSuccess(
-      res,
-      200,
-      "Berhasil mengambil riwayat perubahan stok.",
-      movements
-    );
+    return sendSuccess(res, 200, "Berhasil mengambil riwayat perubahan stok.", movements);
   } catch (error) {
     next(error);
   }
@@ -43,19 +37,14 @@ export const getStockMovementsByProduct = async (
       return sendError(res, 400, "Kode produk tidak valid.");
     }
 
-    const { id } = req.user!;
+    const supplierId = req.user!.id;
 
     const movements = await getStockMovementsByProductService(
       productCode,
-      id
+      supplierId
     );
 
-    return sendSuccess(
-      res,
-      200,
-      "Berhasil mengambil riwayat stok produk.",
-      movements
-    );
+    return sendSuccess(res, 200, "Berhasil mengambil riwayat stok produk.", movements);
   } catch (error) {
     next(error);
   }
@@ -78,11 +67,12 @@ export const createStockMovement = async (
       );
     }
 
-    const { id } = req.user!;
+    const supplierId = req.user!.id;
+    const userId = req.user!.id;
 
     const movement = await createStockMovementService(
-      id,
-      id,
+      supplierId,
+      userId,
       validation.data
     );
 
