@@ -11,7 +11,7 @@ import profileRouter from "./profile.routes.js";
 import businessRouter from "./business.routes.js";
 import businessinformationRouter from "./business-information.routes.js"
 import categoryRouter from "./category.routes.js";
-import productUnitRouter from "./product-unit.routes.js";
+import productUnitRouter from "./product-units.routes.js";
 import productRouter from "./product.routes.js";
 import productStockMovementRouter from "./product-stock-movement.routes.js";
 import orderRouter from "./order.routes.js";
@@ -40,10 +40,10 @@ router.use("/business-profile", businessRouter);
 router.use("/business-information", businessinformationRouter);
 
 // catalog
-router.use("/catalog/categories", categoryRouter);
-router.use("/catalog/product-units", productUnitRouter);
-router.use("/catalog/product", productRouter);
-router.use("/catalog/stock-movements", productStockMovementRouter);
+router.use("/categories", categoryRouter);
+router.use("/product-units", productUnitRouter);
+router.use("/products", productRouter);
+router.use("/product/stock-movements", productStockMovementRouter);
 
 // order
 router.use("/orders", orderRouter);

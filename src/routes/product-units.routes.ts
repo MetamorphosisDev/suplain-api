@@ -4,7 +4,7 @@ import { Router } from "express";
 import {
   getAllProductUnits,
   getProductUnitsById,
-} from "../controllers/product-unit.controller.js";
+} from "../controllers/product-units.controller.js";
 
 import { rateLimitAcces } from "../middleware/settings/rate-limit.middleware.js";
 
