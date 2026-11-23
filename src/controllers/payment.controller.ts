@@ -30,6 +30,13 @@ export const createPayment = async (
 
     return sendSuccess(res, 201, "Pembayaran QRIS berhasil dibuat.", result);
   } catch (error) {
+    const msg = error instanceof Error ? error.message : String(error);
+    if (msg.includes("tidak ditemukan")) {
+      return sendError(res, 404, msg);
+    }
+    if (msg.includes("belum dikonfirmasi") || msg.includes("sudah dibayar") || msg.includes("Nominal")) {
+      return sendError(res, 400, msg);
+    }
     next(error);
   }
 };
@@ -54,6 +61,10 @@ export const getPaymentByOrder = async (
 
     return sendSuccess(res, 200, "Data pembayaran berhasil diambil.", result);
   } catch (error) {
+    const msg = error instanceof Error ? error.message : String(error);
+    if (msg.includes("tidak ditemukan")) {
+      return sendError(res, 404, msg);
+    }
     next(error);
   }
 };
@@ -74,6 +85,15 @@ export const midtransNotification = async (
       result
     );
   } catch (error) {
+    // Signature validation and input errors are client-side → 400
+    if (
+      error instanceof Error &&
+      (error.message.includes("Signature") ||
+        error.message.includes("Order ID Midtrans") ||
+        error.message.includes("Pembayaran tidak ditemukan"))
+    ) {
+      return sendError(res, 400, error.message, error);
+    }
     next(error);
   }
 };

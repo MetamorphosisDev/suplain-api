@@ -46,7 +46,7 @@ export const getOrderById = async (
   try {
     const orderId = req.params.id;
 
-    if (typeof orderId !== "string") {
+    if (typeof orderId !== "string" || !/^\d+$/.test(orderId)) {
       return sendError(res, 400, "ID pesanan tidak valid.");
     }
 
@@ -92,6 +92,10 @@ export const createOrder = async (
       order
     );
   } catch (error) {
+    const msg = error instanceof Error ? error.message : String(error);
+    if (msg.includes("tidak ditemukan")) {
+      return sendError(res, 400, msg);
+    }
     next(error);
   }
 };
@@ -105,7 +109,7 @@ export const updateOrderStatus = async (
   try {
     const orderId = req.params.id;
 
-    if (typeof orderId !== "string") {
+    if (typeof orderId !== "string" || !/^\d+$/.test(orderId)) {
       return sendError(res, 400, "ID pesanan tidak valid.");
     }
 
@@ -150,7 +154,7 @@ export const updateOrderNotes = async (
   try {
     const orderId = req.params.id;
 
-    if (typeof orderId !== "string") {
+    if (typeof orderId !== "string" || !/^\d+$/.test(orderId)) {
       return sendError(res, 400, "ID pesanan tidak valid.");
     }
 
@@ -195,7 +199,7 @@ export const cancelOrder = async (
   try {
     const orderId = req.params.id;
 
-    if (typeof orderId !== "string") {
+    if (typeof orderId !== "string" || !/^\d+$/.test(orderId)) {
       return sendError(res, 400, "ID pesanan tidak valid.");
     }
 

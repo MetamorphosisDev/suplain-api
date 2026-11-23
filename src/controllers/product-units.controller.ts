@@ -1,6 +1,6 @@
 import type { Request, Response, NextFunction } from "express";
 
-import { getAllProductUnitsService, getProductUnitsByIdService } from "../services/product-unit.service.js";
+import { getAllProductUnitsService, getProductUnitsByIdService } from "../services/product-units.service.js";
 
 import { sendSuccess, sendError } from "../utils/response.js";
 

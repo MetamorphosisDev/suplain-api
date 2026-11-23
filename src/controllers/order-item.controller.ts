@@ -24,11 +24,13 @@ export const getOrderItems = async (
   try {
     const orderId = req.params.id;
 
-    if (typeof orderId !== "string") {
+    if (typeof orderId !== "string" || !/^\d+$/.test(orderId)) {
       return sendError(res, 400, "ID pesanan tidak valid.");
     }
 
-    const items = await getOrderItemsService(orderId);
+    const { id, role } = req.user!;
+
+    const items = await getOrderItemsService(orderId, id, role);
 
     return sendSuccess(
       res,
@@ -64,8 +66,11 @@ export const createOrderItems = async (
       );
     }
 
+    const { id } = req.user!;
+
     const items = await createOrderItemsService(
       orderId,
+      id,
       validation.data
     );
 
@@ -89,7 +94,7 @@ export const updateOrderItem = async (
   try {
     const orderItemId = req.params.itemId;
 
-    if (typeof orderItemId !== "string") {
+    if (typeof orderItemId !== "string" || !/^\d+$/.test(orderItemId)) {
       return sendError(res, 400, "ID detail pesanan tidak valid.");
     }
 
@@ -139,7 +144,7 @@ export const deleteOrderItem = async (
   try {
     const orderItemId = req.params.itemId;
 
-    if (typeof orderItemId !== "string") {
+    if (typeof orderItemId !== "string" || !/^\d+$/.test(orderItemId)) {
       return sendError(res, 400, "ID detail pesanan tidak valid.");
     }
 

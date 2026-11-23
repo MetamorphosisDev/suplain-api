@@ -12,7 +12,7 @@ export const getOrderStatusHistories = async (
   try {
     const orderId = req.params.id;
 
-    if (typeof orderId !== "string") {
+    if (typeof orderId !== "string" || !/^\d+$/.test(orderId)) {
       return sendError(res, 400, "ID pesanan tidak valid.");
     }
 

@@ -24,15 +24,24 @@ const updateOrderTotal = async (client: PoolClient, orderId: string) => {
 };
 
 // get all order items
-export const getOrderItemsService = async (orderId: string) => {
+export const getOrderItemsService = async (
+  orderId: string,
+  userId: string,
+  role: "owner" | "supplier"
+) => {
   const result = await pool.query(
     `
-    SELECT *
-    FROM order_items
-    WHERE order_id = $1
-    ORDER BY created_at ASC
+    SELECT oi.*
+    FROM order_items oi
+    JOIN orders o ON o.id = oi.order_id
+    WHERE o.id = $1
+      AND (
+        ($2 = 'owner' AND o.buyer_id = $3)
+        OR ($2 = 'supplier' AND o.supplier_id = $3)
+      )
+    ORDER BY oi.created_at ASC
     `,
-    [orderId]
+    [orderId, role, userId]
   );
 
   return result.rows;
@@ -41,6 +50,7 @@ export const getOrderItemsService = async (orderId: string) => {
 // create order items
 export const createOrderItemsService = async (
   orderId: string,
+  buyerId: string,
   data: CreateOrderItemsInput
 ) => {
   const client = await pool.connect();
@@ -48,15 +58,15 @@ export const createOrderItemsService = async (
   try {
     await client.query("BEGIN");
 
-    // check order
+    // check order belongs to buyer and is pending
     const orderResult = await client.query(
       `
       SELECT id
       FROM orders
-      WHERE id = $1 AND status = 'pending'
+      WHERE id = $1 AND status = 'pending' AND buyer_id = $2
       FOR UPDATE
       `,
-      [orderId]
+      [orderId, buyerId]
     );
 
     if (!orderResult.rows[0]) {

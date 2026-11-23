@@ -1,6 +1,7 @@
 
 import { pool } from "../config/db.js";
-import { snap, midtransTransaction } from "../config/midtrans.js";
+import { snap } from "../config/midtrans.js";
+import { verifyMidtransSignature } from "../utils/midtrans-sign.js";
 
 // create payment
 
@@ -134,22 +135,36 @@ export const handlePaymentNotificationService = async (
     throw new Error("Order ID Midtrans tidak valid.");
   }
 
-  const transaction = await midtransTransaction.transaction.status(orderId);
+  // Verify signature — reject unsigned or tampered webhooks
+  const isValidSignature = verifyMidtransSignature({
+    order_id: orderId,
+    status_code: String(notification.status_code ?? ""),
+    gross_amount: String(notification.gross_amount ?? "0"),
+    signature_key: String(notification.signature_key ?? ""),
+  });
+
+  if (!isValidSignature) {
+    throw new Error("Signature Midtrans tidak valid.");
+  }
+
+  const midtransStatus = notification.transaction_status as string;
+  const grossAmount = Number(notification.gross_amount ?? 0);
 
   let status: string;
 
-  if (transaction.transaction_status === "settlement") {
+  if (midtransStatus === "settlement" || midtransStatus === "capture") {
     status = "paid";
-  } else if (transaction.transaction_status === "pending") {
+  } else if (midtransStatus === "pending") {
     status = "pending";
-  } else if (transaction.transaction_status === "expire") {
+  } else if (midtransStatus === "expire") {
     status = "expired";
   } else if (
-    ["deny", "cancel", "failure"].includes(transaction.transaction_status)
+    ["deny", "cancel", "failure"].includes(midtransStatus)
   ) {
     status = "rejected";
   } else {
-    return transaction;
+    // Unknown status — no DB update
+    return { ignored: true, status: midtransStatus };
   }
 
   const result = await pool.query(
@@ -168,15 +183,17 @@ export const handlePaymentNotificationService = async (
     `,
     [
       status,
-      transaction.transaction_id ?? null,
+      (notification.transaction_id as string) ?? null,
       orderId,
-      Number(transaction.gross_amount),
+      grossAmount,
     ]
   );
 
   if (!result.rows[0]) {
-    throw new Error("Pembayaran tidak ditemukan atau nominal tidak sesuai.");
+    // Idempotent no-op: no matching payment found (already processed or unknown order)
+    return { updated: false, message: "Payment record not found." };
   }
 
   return result.rows[0];
 };
+

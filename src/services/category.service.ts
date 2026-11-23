@@ -19,6 +19,9 @@ export const getAllCategoriesService = async () => {
 };
 
 export const getCategoryByIdService = async (id: string) => {
+  if (!/^\d+$/.test(id)) {
+    return null;
+  }
   const result = await pool.query(
     `
     SELECT
