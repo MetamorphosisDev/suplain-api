@@ -9,7 +9,11 @@ import { authMiddleware } from "../middleware/auth.middleware.js";
 import authRouter from "./auth.routes.js";
 import profileRouter from "./profile.routes.js";
 import businessRouter from "./business.routes.js";
-import catalogRouter from "./catalog.routes.js";
+import businessinformationRouter from "./business-information.routes.js"
+import categoryRouter from "./category.routes.js";
+import productUnitRouter from "./product-unit.routes.js";
+import productRouter from "./product.routes.js";
+import productStockMovementRouter from "./product-stock-movement.routes.js";
 import orderRouter from "./order.routes.js";
 import paymentRouter from "./payment.routes.js";
 import notificationRouter from "./notification.routes.js";
@@ -33,10 +37,13 @@ router.use("/profile", profileRouter);
 
 // business
 router.use("/business-profile", businessRouter);
-router.use("/business-information", businessRouter);
+router.use("/business-information", businessinformationRouter);
 
 // catalog
-router.use("/catalog", catalogRouter);
+router.use("/catalog/categories", categoryRouter);
+router.use("/catalog/product-units", productUnitRouter);
+router.use("/catalog/product", productRouter);
+router.use("/catalog/stock-movements", productStockMovementRouter);
 
 // order
 router.use("/orders", orderRouter);
