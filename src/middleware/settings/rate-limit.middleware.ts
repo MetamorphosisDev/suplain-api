@@ -1,4 +1,4 @@
-import rateLimit from "express-rate-limit";
+import { rateLimit } from "express-rate-limit";
 
 export const rateLimitAcces = (limit: number, message: string) => {
   return rateLimit({
