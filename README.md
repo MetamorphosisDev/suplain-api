@@ -411,7 +411,7 @@ npm start
 ## 6. Environment Variables
 
 | Variable | Required | Description |
-|---|---|---|
+|----------|----------|-------------|
 | `DATABASE_URL` | Yes | PostgreSQL connection string |
 | `JWT_SECRET` | Yes | JWT signing secret (min 256 bits) |
 | `JWT_ACCESS_TOKEN_TTL` | Yes | Access token expiration (e.g., `15m`) |
@@ -424,8 +424,6 @@ npm start
 | `MIDTRANS_IS_PRODUCTION` | Yes (payments) | `true`/`false` sandbox toggle |
 | `MIDTRANS_SERVER_KEY` | Yes (payments) | Midtrans server key |
 | `MIDTRANS_CLIENT_KEY` | Yes (payments) | Midtrans client key |
-
-> Never commit your `.env` file or expose private API credentials.
 
 ---
 
@@ -452,20 +450,18 @@ Authorization: Bearer <JWT_TOKEN>
 | Health | `GET /test-db` | No |
 | Auth | `POST /auth/register`, `POST /auth/login`, `GET /auth/me` | No/No/Yes |
 | Profile | `GET/PUT/DELETE /profile` | Yes |
-| Business Profiles | `GET/POST/PUT/DELETE /business-profile` | Yes/Yes/Yes/Yes |
+| Business Profiles | `GET/POST/PUT/DELETE /business-profile` | No/Yes/Yes/Yes |
 | Business Info | `POST /business-information` | Yes |
-| Categories | `GET /catalog/categories`, `GET /catalog/categories/:id` | Yes |
-| Product Units | `GET /catalog/product-units`, `GET /catalog/product-units/:id` | Yes |
-| Products | `GET/POST/PUT/PATCH/DELETE /catalog/product` | Yes/Yes/Yes/Yes/Yes |
+| Categories | `GET /categories`, `GET /categories/:id` | No |
+| Product Units | `GET /product-units`, `GET /product-units/:id` | No |
+| Products | `GET/POST/PUT/PATCH/DELETE /product` | No/Yes/Yes/Yes/Yes |
 | Orders | `GET/POST/PATCH /orders` | Yes |
 | Order Items | `GET/POST/PATCH/DELETE /orders/:id/items` | Yes |
 | Order Status | `PATCH /orders/:id/status`, `PATCH /orders/:id/cancel` | Yes |
 | Status History | `GET /orders/:id/status-history` | Yes |
-| Stock Movements | `GET /catalog/stock-movements`, `GET /catalog/stock-movements/:productCode` | Yes |
+| Stock Movements | `GET/POST /stock-movements` | Yes |
 | Payments | `POST /payments/:orderId`, `GET /payments/:orderId` | Yes (owner) |
 | Midtrans Webhook | `POST /payments/notification` | No (signature verified) |
-
-For detailed HTTP methods, request parameters, validation rules, and response examples, refer to [API Documentation](docs/API.md).
 
 ---
 
@@ -527,41 +523,7 @@ Role-based middleware protects endpoints according to the user's permissions.
 
 Suplain uses PostgreSQL as its primary relational database.
 
-### Database Tables
-
-| Table | Description |
-|---|---|
-| `users` | Stores user accounts and roles. |
-| `business_profiles` | Stores business profile information. |
-| `business_information` | Stores additional business contact and address information. |
-| `categories` | Stores product categories. |
-| `product_units` | Stores product measurement units. |
-| `products` | Stores supplier product catalogs. |
-| `orders` | Stores procurement transactions. |
-| `order_items` | Stores individual products within an order. |
-| `product_stock_movements` | Records product stock changes. |
-| `order_status_histories` | Records order status changes. |
-| `notifications` | Stores application notifications. |
-| `payments` | Stores Midtrans payment transactions. |
-
-### Database Schema
-
-The following image illustrates the database structure and relationships used by Suplain.
-
-<div align="center">
-  <img
-    src="assets/database-schema.svg"
-    alt="Suplain Database Schema"
-    width="100%"
-  />
-  <p><em>Suplain PostgreSQL Database Schema</em></p>
-</div>
-
-For detailed table definitions, columns, primary keys, foreign keys, and relationships, see [docs/DATABASE.md](docs/DATABASE.md).
-
-### Database Migrations
-
-Suplain uses migration files to manage database schema changes.
+**Key tables:** `users`, `business_profiles`, `business_information`, `categories`, `products`, `product_units`, `orders`, `order_items`, `order_status_histories`, `product_stock_movements`, `notifications`, `payments`
 
 ```bash
 # Apply migrations
@@ -624,7 +586,7 @@ The following issues were identified during the previous project review and shou
 
 | ID | Severity | Description | Location |
 |---|---|---|---|
-| DB-01 | ~~Critical~~ (Fixed) | ~~`cancelOrderService` sets `status = 'cancelled'`, but the database CHECK constraint does not include it.~~ Fixed by migration `1013_fix_order_status_constraints`. | `order.service.ts`, orders migration |
+| DB-01 | Critical | `cancelOrderService` sets `status = 'cancelled'`, but the database CHECK constraint does not include it. | `order.service.ts`, orders migration |
 | DB-02 | Critical | Business information service passes a user ID where a business profile ID is expected. | `business-information.controller.ts` |
 | TS-01 | Medium | Incorrect import in `express.d.ts`. | `src/types/express.d.ts` |
 | API-01 | Low | Response helper may return `succes` instead of `success`. | `src/utils/response.ts` |
@@ -636,8 +598,6 @@ The following issues were identified during the previous project review and shou
 ---
 
 ## 12. Security Considerations
-
-Suplain applies several security practices:
 
 - Passwords: bcrypt with 12 salt rounds
 - SQL: All queries parameterized ($1, $2, ...)

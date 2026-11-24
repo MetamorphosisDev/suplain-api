@@ -9,7 +9,6 @@ import {
   deleteBusinessProfile,
 } from "../controllers/business-profiles.controller.js";
 
-import { authMiddleware } from "../middleware/auth.middleware.js";
 import { authorize } from "../middleware/role.middleware.js";
 import { uploadImage } from "../middleware/upload.middleware.js";
 import { rateLimitAcces } from "../middleware/settings/rate-limit.middleware.js";
@@ -21,33 +20,36 @@ const businessImageFields = uploadImage.fields([
   { name: "business_image", maxCount: 1 },
 ]);
 
-// --- public business profile catalog routes ---
+// get home business profiles
 router.get("/home", getHomeProfile);
+
+// get all business profiles
 router.get("/", getAllBusinessProfiles);
+
+// get business profile by id
 router.get("/:id", getBusinessProfileById);
 
-// --- protected business profile write routes (supplier only) ---
+// create business profile (supplier)
 router.post(
   "/",
-  authMiddleware,
   authorize("supplier"),
   rateLimitAcces(15, "Terlalu banyak percobaan. Coba lagi nanti"),
   businessImageFields,
   createBusinessProfile
 );
 
+// update business profile (supplier)
 router.put(
   "/:id",
-  authMiddleware,
   authorize("supplier"),
   rateLimitAcces(7, "Terlalu banyak percobaan. Coba lagi nanti"),
   businessImageFields,
   updateBusinessProfile
 );
 
+// delete business profile (supplier)
 router.delete(
   "/:id",
-  authMiddleware,
   authorize("supplier"),
   rateLimitAcces(8, "Terlalu banyak percobaan. Coba lagi nanti"),
   deleteBusinessProfile
