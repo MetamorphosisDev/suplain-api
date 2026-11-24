@@ -17,27 +17,22 @@ import notificationRouter from "./notification.routes.js";
 
 const router = Router();
 
-// health
-router.get("/test-db", databaseTest);
+router.get("/test-db", authMiddleware, databaseTest);
 
-// auth (public: register/login; /me carries its own authMiddleware)
 router.use("/auth", authRouter);
-
-// --- public catalog & business GET routes ---
-router.use("/categories", categoryRouter);
-router.use("/product-units", productUnitRouter);
-router.use("/products", productRouter);
-router.use("/business-profile", businessRouter);
 router.use("/payments", paymentRouter);
 
-// --- authentication required below ---
 router.use(authMiddleware);
 
-// --- protected routes ---
 router.use("/profile", profileRouter);
 router.use("/business-information", businessinformationRouter);
 router.use("/product/stock-movements", productStockMovementRouter);
 router.use("/orders", orderRouter);
+router.use("/payments", paymentRouter);
 router.use("/notifications", notificationRouter);
+router.use("/categories", categoryRouter);
+router.use("/product-units", productUnitRouter);
+router.use("/products", productRouter);
+router.use("/business-profile", businessRouter);
 
 export default router;
