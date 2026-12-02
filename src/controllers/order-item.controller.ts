@@ -81,6 +81,13 @@ export const createOrderItems = async (
       items
     );
   } catch (error) {
+    const msg = error instanceof Error ? error.message : String(error);
+    if (msg.includes("tidak ditemukan")) {
+      return sendError(res, 404, msg);
+    }
+    if (msg.includes("tidak dapat diubah")) {
+      return sendError(res, 400, msg);
+    }
     next(error);
   }
 };

@@ -70,7 +70,15 @@ export const createOrderItemsService = async (
     );
 
     if (!orderResult.rows[0]) {
-      throw new Error("Pesanan tidak ditemukan atau tidak dapat diubah.");
+      // Distinguish: order not found vs order not pending
+      const orderCheck = await client.query(
+        `SELECT status FROM orders WHERE id = $1`,
+        [orderId]
+      );
+      if (!orderCheck.rows[0]) {
+        throw new Error("Pesanan tidak ditemukan.");
+      }
+      throw new Error("Pesanan tidak dapat diubah karena status bukan pending.");
     }
 
     // insert order items
