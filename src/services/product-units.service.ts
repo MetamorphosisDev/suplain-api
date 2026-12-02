@@ -15,7 +15,7 @@ export const getAllProductUnitsService = async () => {
 
 export const getProductUnitsByIdService = async (id: string) => {
   // product_units.id is smallint (max 32767) — guard against overflow
-  if (!/^\d+$/.test(id)) {
+  if (!/^\d+$/.test(id) || Number(id) > 32767) {
     return null;
   }
   const result = await pool.query(`
