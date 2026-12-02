@@ -123,10 +123,6 @@ export const createProduct = async (
   next: NextFunction
 ) => {
   try {
-    if (!req.file) {
-      return sendError(res, 400, "Gambar produk wajib diupload.");
-    }
-
     const data = {
       category_id: Number(req.body.category_id),
       unit_id: Number(req.body.unit_id),
@@ -148,7 +144,10 @@ export const createProduct = async (
       );
     }
 
-    const imageUrl = await uploadImage(req.file, "suplain/products");
+    let imageUrl;
+    if (req.file) {
+      imageUrl = await uploadImage(req.file, "suplain/products");
+    }
 
     const productData = {
       ...validation.data,
@@ -163,6 +162,10 @@ export const createProduct = async (
 
     return sendSuccess(res, 201, "Produk berhasil ditambahkan.", product);
   } catch (error) {
+    const code = (error as { code?: string }).code;
+    if (code === "23505") {
+      return sendError(res, 409, "Nama produk sudah ada untuk supplier ini.");
+    }
     next(error);
   }
 };

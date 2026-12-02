@@ -41,7 +41,8 @@ export const createProductSchema = z.object({
 
   image_url: z
     .string()
-    .url("URL gambar produk tidak valid"),
+    .url("URL gambar produk tidak valid")
+    .optional(),
 
   is_available: z
     .boolean()
