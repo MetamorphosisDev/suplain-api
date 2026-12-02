@@ -96,6 +96,24 @@ export const createOrderService = async (
   buyerId: string,
   data: CreateOrderInput
 ) => {
+  // Prevent self-order
+  if (buyerId === data.supplier_id) {
+    throw new Error("Tidak dapat memesan dari akun Anda sendiri.");
+  }
+
+  // Verify supplier exists and has supplier role
+  const supplierResult = await pool.query(
+    `SELECT id, role FROM users WHERE id = $1`,
+    [data.supplier_id]
+  );
+  const supplier = supplierResult.rows[0];
+  if (!supplier) {
+    throw new Error("Pemasok tidak ditemukan.");
+  }
+  if (supplier.role !== "supplier") {
+    throw new Error("Pemasok tidak valid. Hanya akun supplier yang dapat menerima pesanan.");
+  }
+
   const client = await pool.connect();
   let transactionStarted = false;
 
@@ -120,7 +138,7 @@ export const createOrderService = async (
 
     const order = orderResult.rows[0];
 
-    // insert order items
+    // insert order items (only active, available products)
     const itemsResult = await client.query(
       `
       INSERT INTO order_items (
@@ -143,7 +161,10 @@ export const createOrderService = async (
       FROM jsonb_to_recordset($2::jsonb)
         AS item(product_code VARCHAR(20), quantity NUMERIC(12,3))
       JOIN products p ON p.code = item.product_code
+        AND p.is_active = TRUE
+        AND p.is_available = TRUE
       JOIN product_units u ON u.id = p.unit_id
+      WHERE item.quantity >= p.minimum_order_quantity
       RETURNING *
       `,
       [order.id, JSON.stringify(data.items)]
@@ -151,7 +172,9 @@ export const createOrderService = async (
 
     // validate inserted items
     if (itemsResult.rows.length !== data.items.length) {
-      throw new Error("Satu atau lebih produk tidak ditemukan.");
+      throw new Error(
+        "Satu atau lebih produk tidak tersedia atau jumlah di bawah minimum."
+      );
     }
 
     // calculate order total

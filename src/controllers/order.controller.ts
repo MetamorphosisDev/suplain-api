@@ -93,7 +93,8 @@ export const createOrder = async (
     );
   } catch (error) {
     const msg = error instanceof Error ? error.message : String(error);
-    if (msg.includes("tidak ditemukan")) {
+    const lowerMsg = msg.toLowerCase();
+    if (lowerMsg.includes("tidak ditemukan") || lowerMsg.includes("tidak tersedia") || lowerMsg.includes("di bawah minimum") || lowerMsg.includes("tidak dapat memesan") || lowerMsg.includes("tidak valid")) {
       return sendError(res, 400, msg);
     }
     next(error);
