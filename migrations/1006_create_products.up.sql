@@ -31,6 +31,7 @@ CREATE TABLE products (
         CHECK (minimum_order_quantity > 0),
 
     image_url TEXT,
+    is_available BOOLEAN NOT NULL DEFAULT TRUE,
     is_active BOOLEAN NOT NULL DEFAULT TRUE,
 
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
@@ -48,7 +49,7 @@ ON products(category_id);
 
 CREATE INDEX idx_products_available
 ON products(category_id, name)
-WHERE is_active = TRUE;
+WHERE is_active = TRUE AND is_available = TRUE;
 
 -- Trigger updated_at
 CREATE TRIGGER trg_products_updated_at
