@@ -1,4 +1,6 @@
-CREATE SEQUENCE order_number_seq START 1;
+CREATE SEQUENCE IF NOT EXISTS order_number_seq
+    START WITH 1
+    INCREMENT BY 1;
 
 -- order_info - UMKM: mengorder dan Pemasok: menerima
 CREATE TABLE orders (
