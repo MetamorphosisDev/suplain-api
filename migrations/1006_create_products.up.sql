@@ -1,3 +1,4 @@
+
 -- Sequence kode produk
 CREATE SEQUENCE IF NOT EXISTS public.product_code_seq
     START WITH 1
@@ -47,7 +48,7 @@ ON products(category_id);
 
 CREATE INDEX idx_products_available
 ON products(category_id, name)
-WHERE is_active = TRUE AND is_available = TRUE;
+WHERE is_active = TRUE;
 
 -- Trigger updated_at
 CREATE TRIGGER trg_products_updated_at
