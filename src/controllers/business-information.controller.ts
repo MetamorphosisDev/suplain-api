@@ -56,6 +56,10 @@ export const createBusinessInformation = async (
       business_information
     );
   } catch (error) {
+    const code = (error as { code?: string }).code;
+    if (code === "23505") {
+      return sendError(res, 409, "Informasi usaha sudah ada untuk profil ini.");
+    }
     next(error);
   }
 };

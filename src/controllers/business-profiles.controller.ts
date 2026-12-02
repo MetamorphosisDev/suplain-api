@@ -113,6 +113,10 @@ export const createBusinessProfile = async (
 
     return sendSuccess(res, 201, "Profil usaha berhasil dibuat.", result);
   } catch (error) {
+    const code = (error as { code?: string }).code;
+    if (code === "23505") {
+      return sendError(res, 409, "Profil usaha sudah ada untuk akun ini.");
+    }
     next(error);
   }
 };
