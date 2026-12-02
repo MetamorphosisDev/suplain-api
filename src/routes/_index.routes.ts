@@ -14,13 +14,16 @@ import productStockMovementRouter from "./product-stock-movement.routes.js";
 import orderRouter from "./order.routes.js";
 import paymentRouter from "./payment.routes.js";
 import notificationRouter from "./notification.routes.js";
+import { midtransNotification } from "../controllers/payment.controller.js";
 
 const router = Router();
 
 router.get("/test-db", authMiddleware, databaseTest);
 
 router.use("/auth", authRouter);
-router.use("/payments", paymentRouter);
+
+// Midtrans webhook (public, before auth)
+router.post("/payments/notification", midtransNotification);
 
 router.use(authMiddleware);
 
