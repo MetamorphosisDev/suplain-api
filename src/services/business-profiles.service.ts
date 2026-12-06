@@ -2,6 +2,35 @@
 import { pool } from "../config/db.js";
 import type { CreateBusinessProfileInput } from "../validations/bussiness-profile.validation.js";
 
+// Shape of a fully-populated business profile row.
+// All optional fields default to null so the UPDATE statement can
+// safely reference every column without leaking undefined into pg.
+export type BusinessProfileUpdateInput = {
+  business_name: string;
+  business_description: string | null;
+  business_category: string | null;
+  established_date: string | null;
+  business_email: string | null;
+  business_phone: string | null;
+  alternative_phone: string | null;
+  socialmedia_url: string | null;
+  website_url: string | null;
+  business_logo_url: string | null;
+  business_image_url: string | null;
+  business_address: string;
+  village: string | null;
+  district: string | null;
+  city: string;
+  province: string;
+  postal_code: string | null;
+  operating_days: string | null;
+  opening_time: string | null;
+  closing_time: string | null;
+  bank_name?: string | null;
+  bank_account_number?: string | null;
+  bank_account_holder?: string | null;
+};
+
 // get homepage
 export const getHomeBusinessProfilesService = async () => {
   const result = await pool.query(
@@ -121,11 +150,15 @@ export const createBusinessProfileService = async (
       postal_code,
       operating_days,
       opening_time,
-      closing_time
+      closing_time,
+      bank_name,
+      bank_account_number,
+      bank_account_holder
     )
     VALUES (
       $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11,
-      $12, $13, $14, $15, $16, $17, $18, $19, $20, $21
+      $12, $13, $14, $15, $16, $17, $18, $19, $20, $21,
+      $22, $23, $24
     )
     RETURNING *
     `,
@@ -151,6 +184,9 @@ export const createBusinessProfileService = async (
       data.operating_days ?? null,
       data.opening_time ?? null,
       data.closing_time ?? null,
+      data.bank_name ?? null,
+      data.bank_account_number ?? null,
+      data.bank_account_holder ?? null,
     ]
   );
 
@@ -161,7 +197,7 @@ export const createBusinessProfileService = async (
 export const updateBusinessProfileService = async (
   businessId: string,
   userId: string,
-  data: CreateBusinessProfileInput
+  data: BusinessProfileUpdateInput
 ) => {
   const result = await pool.query(
     `
@@ -185,33 +221,39 @@ export const updateBusinessProfileService = async (
       postal_code = $17,
       operating_days = $18,
       opening_time = $19,
-      closing_time = $20
-    WHERE id = $21
-      AND user_id = $22
+      closing_time = $20,
+      bank_name = $21,
+      bank_account_number = $22,
+      bank_account_holder = $23
+    WHERE id = $24
+      AND user_id = $25
       AND is_active = TRUE
     RETURNING *
     `,
     [
       data.business_name,
-      data.business_description ?? null,
-      data.business_category ?? null,
-      data.established_date ?? null,
-      data.business_email ?? null,
-      data.business_phone ?? null,
-      data.alternative_phone ?? null,
-      data.socialmedia_url ?? null,
-      data.website_url ?? null,
-      data.business_logo_url ?? null,
-      data.business_image_url ?? null,
+      data.business_description,
+      data.business_category,
+      data.established_date,
+      data.business_email,
+      data.business_phone,
+      data.alternative_phone,
+      data.socialmedia_url,
+      data.website_url,
+      data.business_logo_url,
+      data.business_image_url,
       data.business_address,
-      data.village ?? null,
-      data.district ?? null,
-      data.city ?? "Depok",
-      data.province ?? "Jawa Barat",
-      data.postal_code ?? null,
-      data.operating_days ?? null,
-      data.opening_time ?? null,
-      data.closing_time ?? null,
+      data.village,
+      data.district,
+      data.city,
+      data.province,
+      data.postal_code,
+      data.operating_days,
+      data.opening_time,
+      data.closing_time,
+      data.bank_name ?? null,
+      data.bank_account_number ?? null,
+      data.bank_account_holder ?? null,
       businessId,
       userId,
     ]

@@ -10,6 +10,7 @@ import {
   deleteBusinessProfileService,
   getMyBusinessProfileService
 } from "../services/business-profiles.service.js";
+import type { BusinessProfileUpdateInput } from "../services/business-profiles.service.js";
 
 import { createBusinessProfileSchema, updateBusinessProfileSchema } from "../validations/bussiness-profile.validation.js";
 
@@ -191,11 +192,52 @@ export const updateBusinessProfile = async (
 
     // Gabungkan data lama dengan data baru.
     // Field yang tidak dikirim akan tetap menggunakan data lama.
-    const updateData = {
-      ...existingProfile,
-      ...validation.data,
+    const updateData: BusinessProfileUpdateInput = {
+      business_name: validation.data.business_name ?? existingProfile.business_name,
+      business_description:
+        validation.data.business_description ??
+        existingProfile.business_description,
+      business_category:
+        validation.data.business_category ?? existingProfile.business_category,
+      established_date:
+        validation.data.established_date ?? existingProfile.established_date,
+      business_email:
+        validation.data.business_email ?? existingProfile.business_email,
+      business_phone:
+        validation.data.business_phone ?? existingProfile.business_phone,
+      alternative_phone:
+        validation.data.alternative_phone ??
+        existingProfile.alternative_phone,
+      socialmedia_url:
+        validation.data.socialmedia_url ?? existingProfile.socialmedia_url,
+      website_url:
+        validation.data.website_url ?? existingProfile.website_url,
       business_logo_url,
       business_image_url,
+      business_address:
+        validation.data.business_address ?? existingProfile.business_address,
+      village: validation.data.village ?? existingProfile.village,
+      district: validation.data.district ?? existingProfile.district,
+      city: validation.data.city ?? existingProfile.city,
+      province: validation.data.province ?? existingProfile.province,
+      postal_code: validation.data.postal_code ?? existingProfile.postal_code,
+      operating_days:
+        validation.data.operating_days ?? existingProfile.operating_days,
+      opening_time: validation.data.opening_time ?? existingProfile.opening_time,
+      closing_time:
+        validation.data.closing_time ?? existingProfile.closing_time,
+      bank_name:
+        validation.data.bank_name ??
+        existingProfile.bank_name ??
+        null,
+      bank_account_number:
+        validation.data.bank_account_number ??
+        existingProfile.bank_account_number ??
+        null,
+      bank_account_holder:
+        validation.data.bank_account_holder ??
+        existingProfile.bank_account_holder ??
+        null,
     };
 
     const result = await updateBusinessProfileService(
