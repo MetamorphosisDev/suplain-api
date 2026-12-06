@@ -8,6 +8,7 @@ import {
   createBusinessProfileService,
   updateBusinessProfileService,
   deleteBusinessProfileService,
+  getMyBusinessProfileService
 } from "../services/business-profiles.service.js";
 
 import { createBusinessProfileSchema } from "../validations/bussiness-profile.validation.js";
@@ -25,6 +26,30 @@ export const getHomeProfile = async (
     const result = await getHomeBusinessProfilesService();
 
     return sendSuccess(res, 200, "Berhasil mengambil profil usaha.", result);
+  } catch (error) {
+    next(error);
+  }
+};
+
+// get my business profile
+export const getMyBusinessProfile = async (
+  req: Request,
+  res: Response,
+  next: NextFunction
+) => {
+  try {
+    const result = await getMyBusinessProfileService(req.user!.id);
+
+    if (!result) {
+      return sendError(res, 404, "Profil usaha tidak ditemukan.");
+    }
+
+    return sendSuccess(
+      res,
+      200,
+      "Berhasil mengambil profil usaha.",
+      result
+    );
   } catch (error) {
     next(error);
   }

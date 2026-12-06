@@ -24,6 +24,21 @@ export const getHomeBusinessProfilesService = async () => {
   return result.rows;
 };
 
+export const getMyBusinessProfileService = async (userId: string) => {
+  const result = await pool.query(
+    `
+    SELECT *
+    FROM business_profiles
+    WHERE user_id = $1
+      AND is_active = TRUE
+    LIMIT 1
+    `,
+    [userId]
+  );
+
+  return result.rows[0] || null;
+};
+
 // get all
 export const getAllBusinessProfilesService = async () => {
   const result = await pool.query(

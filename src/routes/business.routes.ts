@@ -2,6 +2,7 @@ import { Router } from "express";
 
 import {
   getHomeProfile,
+  getMyBusinessProfile,
   getAllBusinessProfiles,
   getBusinessProfileById,
   createBusinessProfile,
@@ -21,6 +22,9 @@ const businessImageFields = uploadImage.fields([
 
 // get home business profiles
 router.get("/home", getHomeProfile);
+
+// get my business profile (supplier)
+router.get("/me", authorize("supplier"), getMyBusinessProfile);
 
 // get all business profiles
 router.get("/", getAllBusinessProfiles);
