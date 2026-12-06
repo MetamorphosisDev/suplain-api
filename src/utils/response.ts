@@ -12,7 +12,7 @@ export const sendSuccess = (
     data
   })
 }
- 
+
 export const sendError = (
   res: Response,
   statusCode: number,
