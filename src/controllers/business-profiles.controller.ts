@@ -11,7 +11,7 @@ import {
   getMyBusinessProfileService
 } from "../services/business-profiles.service.js";
 
-import { createBusinessProfileSchema } from "../validations/bussiness-profile.validation.js";
+import { createBusinessProfileSchema, updateBusinessProfileSchema } from "../validations/bussiness-profile.validation.js";
 
 import { uploadImage } from "../utils/cloudinary-upload.js";
 import { sendSuccess, sendError } from "../utils/response.js";
@@ -146,6 +146,7 @@ export const createBusinessProfile = async (
   }
 };
 
+
 // update
 export const updateBusinessProfile = async (
   req: Request,
@@ -159,7 +160,7 @@ export const updateBusinessProfile = async (
       return sendError(res, 400, "ID profil usaha tidak valid.");
     }
 
-    const validation = createBusinessProfileSchema.safeParse(req.body);
+    const validation = updateBusinessProfileSchema.safeParse(req.body);
 
     if (!validation.success) {
       return sendError(
@@ -188,21 +189,32 @@ export const updateBusinessProfile = async (
       ? await uploadImage(files.business_image[0], "suplain/images")
       : existingProfile.business_image_url;
 
+    // Gabungkan data lama dengan data baru.
+    // Field yang tidak dikirim akan tetap menggunakan data lama.
+    const updateData = {
+      ...existingProfile,
+      ...validation.data,
+      business_logo_url,
+      business_image_url,
+    };
+
     const result = await updateBusinessProfileService(
       id,
       req.user!.id,
-      {
-        ...validation.data,
-        business_logo_url,
-        business_image_url,
-      }
+      updateData
     );
 
-    return sendSuccess(res, 200, "Profil usaha berhasil diperbarui.", result);
+    return sendSuccess(
+      res,
+      200,
+      "Profil usaha berhasil diperbarui.",
+      result
+    );
   } catch (error) {
     next(error);
   }
 };
+
 
 // delete
 export const deleteBusinessProfile = async (
