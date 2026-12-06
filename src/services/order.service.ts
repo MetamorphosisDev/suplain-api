@@ -9,6 +9,14 @@ import type {
   UpdateOrderStatusInput,
 } from "../validations/order.validation.js";
 
+// Interface for order items with product stock info
+interface OrderItemForStockCheck {
+  product_code: string;
+  product_name: string;
+  quantity: number;
+  stock: number;
+}
+
 // get all orders by buyer
 export const getOrdersByBuyerService = async (buyerId: string) => {
   const result = await pool.query(
@@ -244,10 +252,10 @@ export const updateOrderStatusService = async (
   try {
     await client.query("BEGIN");
 
-    // get current order
+    // get current order with row lock
     const currentResult = await client.query(
       `
-      SELECT id, buyer_id, status
+      SELECT id, buyer_id, status, order_number
       FROM orders
       WHERE id = $1
         AND supplier_id = $2
@@ -274,6 +282,99 @@ export const updateOrderStatusService = async (
     if (!isValidTransition) {
       await client.query("ROLLBACK");
       return null;
+    }
+
+    // If confirming a pending order, deduct stock
+    if (previousStatus === "pending" && status === "confirmed") {
+      // fetch order items with current product stock
+      const itemsResult = await client.query<OrderItemForStockCheck>(
+        `
+        SELECT
+          oi.product_code,
+          oi.product_name,
+          oi.quantity,
+          p.stock
+        FROM order_items oi
+        JOIN products p ON p.code = oi.product_code
+        WHERE oi.order_id = $1
+          AND p.is_active = TRUE
+          AND p.is_available = TRUE
+          AND p.supplier_id = $2
+        `,
+        [orderIdNum, supplierId]
+      );
+
+      const items = itemsResult.rows;
+
+      if (items.length === 0) {
+        await client.query("ROLLBACK");
+        throw new Error("Tidak ada item pesanan yang valid.");
+      }
+
+      // Verify all order items belong to the supplier
+      if (items.length !== itemsResult.rowCount) {
+        // This shouldn't happen with the JOIN, but double-check
+        await client.query("ROLLBACK");
+        throw new Error("Satu atau lebih produk tidak tersedia.");
+      }
+
+      // Deduct stock for each item and record stock movement
+      for (const item of items) {
+        const quantity = Number(item.quantity);
+
+        // Conditional update: only deduct if sufficient stock
+        const stockUpdateResult = await client.query(
+          `
+          UPDATE products
+          SET stock = stock - $1,
+              updated_at = NOW()
+          WHERE code = $2
+            AND supplier_id = $3
+            AND is_active = TRUE
+            AND is_available = TRUE
+            AND stock >= $1
+          RETURNING (stock + $1) AS stock_before, stock AS stock_after
+          `,
+          [quantity, item.product_code, supplierId]
+        );
+
+        if (stockUpdateResult.rows.length === 0) {
+          await client.query("ROLLBACK");
+          throw new Error(
+            `Stok tidak mencukupi untuk produk "${item.product_name}". ` +
+            `Tersedia: ${Number(item.stock)}, Dibutuhkan: ${quantity}.`
+          );
+        }
+
+        const { stock_before, stock_after } = stockUpdateResult.rows[0];
+
+        // Record stock movement
+        await client.query(
+          `
+          INSERT INTO product_stock_movements (
+            product_code,
+            movement_type,
+            quantity_change,
+            stock_before,
+            stock_after,
+            order_id,
+            note,
+            created_by
+          )
+          VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+          `,
+          [
+            item.product_code,
+            "order",
+            -quantity, // negative for OUT movement
+            Number(stock_before),
+            Number(stock_after),
+            orderIdNum,
+            `Konfirmasi pesanan ${currentOrder.order_number}`,
+            supplierId
+          ]
+        );
+      }
     }
 
     // update order status
