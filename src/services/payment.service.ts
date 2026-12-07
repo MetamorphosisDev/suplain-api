@@ -1,5 +1,5 @@
 import { pool } from "../config/db.js";
-import { snap } from "../config/midtrans.js";
+import { midtransTransaction, snap } from "../config/midtrans.js";
 import { verifyMidtransSignature } from "../utils/midtrans-sign.js";
 import { createNotificationService } from "./notification.service.js";
 
@@ -297,7 +297,7 @@ export const checkPaymentStatusService = async (orderId: number, userId: string)
   if (payment.payment_status === "paid") return payment;
 
   try {
-    const status = await snap.transaction.status(String(payment.midtrans_order_id));
+    const status = await midtransTransaction.status(String(payment.midtrans_order_id));
     if (String(status.order_id ?? "") !== String(payment.midtrans_order_id)) {
       throw new Error("Order ID dari Midtrans tidak cocok.");
     }
