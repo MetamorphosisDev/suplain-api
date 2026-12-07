@@ -142,6 +142,10 @@ export const updateOrderStatus = async (
 
     return sendSuccess(res, 200, "Status pesanan berhasil diperbarui.", order);
   } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    if (message.includes("pembayaran terkonfirmasi")) {
+      return sendError(res, 400, message);
+    }
     next(error);
   }
 };

@@ -28,7 +28,7 @@ interface MidtransRefundResponse {
  * - The Midtrans Server Key is used exclusively on the backend.
  */
 export const createRefundService = async (
-  paymentId: number,
+  paymentId: string,
   buyerId: string,
   amount?: number,
   reason?: string
@@ -41,8 +41,8 @@ export const createRefundService = async (
     // Lock the payment row to prevent concurrent refund requests.
     const paymentResult = await client.query(
       `
-      SELECT p.id, p.order_id, p.amount, p.payment_status, p.transaction_id,
-             o.buyer_id
+      SELECT p.id, p.order_id, p.amount, p.payment_status,
+             p.midtrans_order_id, o.buyer_id
       FROM payments p
       JOIN orders o ON o.id = p.order_id
       WHERE p.id = $1
@@ -96,7 +96,7 @@ export const createRefundService = async (
     const paidAmount = Number(payment.amount);
     const refundAmount = amount != null ? Number(amount) : paidAmount;
 
-    if (!Number.isFinite(refundAmount) || refundAmount <= 0) {
+    if (!Number.isSafeInteger(refundAmount) || refundAmount <= 0) {
       await client.query("ROLLBACK");
       throw new Error("Nominal pengembalian dana tidak valid.");
     }
@@ -111,14 +111,21 @@ export const createRefundService = async (
     // Idempotency key for Midtrans refund request.
     const merchantRefundId = `SUPLAIN-REFUND-${paymentId}-${Date.now()}`;
 
+    // A paid payment must retain its original Midtrans order reference.
+    if (!payment.midtrans_order_id) {
+      throw new Error("Referensi transaksi Midtrans tidak ditemukan.");
+    }
+
     // Submit refund to Midtrans using the Server Key (backend only).
     let midtransResponse: MidtransRefundResponse | null = null;
     let refundStatus = "pending";
 
-    if (payment.transaction_id) {
+    {
       try {
+        // Midtrans refund API identifies the original transaction by its
+        // merchant order_id, not by the internal PostgreSQL payment row ID.
         midtransResponse = (await midtransTransaction.refund(
-          String(payment.transaction_id),
+          String(payment.midtrans_order_id),
           {
             amount: refundAmount,
             reason: reason ?? null,
@@ -180,7 +187,7 @@ export const createRefundService = async (
  * Get refund record for a payment (buyer or related supplier).
  */
 export const getRefundByPaymentService = async (
-  paymentId: number,
+  paymentId: string,
   userId: string
 ) => {
   const result = await pool.query(

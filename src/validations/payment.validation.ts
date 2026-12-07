@@ -1,9 +1,7 @@
-
 import { z } from "zod";
 
+// PostgreSQL BIGINT identifiers are kept as strings end-to-end. This avoids
+// precision loss when IDs exceed JavaScript's safe integer range.
 export const paymentOrderIdSchema = z.object({
-  orderId: z.coerce
-    .number()
-    .int("ID pesanan harus berupa bilangan bulat.")
-    .positive("ID pesanan tidak valid."),
+  orderId: z.string().regex(/^[1-9]\d*$/, "ID pesanan tidak valid."),
 });

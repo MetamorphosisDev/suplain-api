@@ -15,8 +15,8 @@ export const createRefund = async (
   next: NextFunction
 ) => {
   try {
-    const paymentId = Number(req.params.paymentId);
-    if (!Number.isFinite(paymentId)) {
+    const paymentId = req.params.paymentId;
+    if (typeof paymentId !== "string" || !/^[1-9]\d*$/.test(paymentId)) {
       return sendError(res, 400, "ID pembayaran tidak valid.");
     }
 
@@ -59,8 +59,8 @@ export const getRefundByPayment = async (
   next: NextFunction
 ) => {
   try {
-    const paymentId = Number(req.params.paymentId);
-    if (!Number.isFinite(paymentId)) {
+    const paymentId = req.params.paymentId;
+    if (typeof paymentId !== "string" || !/^[1-9]\d*$/.test(paymentId)) {
       return sendError(res, 400, "ID pembayaran tidak valid.");
     }
 
