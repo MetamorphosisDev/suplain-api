@@ -33,6 +33,9 @@ router.use("/business-information", businessinformationRouter);
 router.use("/product/stock-movements", productStockMovementRouter);
 router.use("/orders", orderRouter);
 router.use("/payments", paymentRouter);
+
+// Backward-compatible alias for clients that still request /api/check/payments/...
+router.use("/check/payments", paymentRouter);
 router.use("/refunds", refundRouter);
 router.use("/notifications", notificationRouter);
 router.use("/categories", categoryRouter);
