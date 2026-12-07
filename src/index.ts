@@ -5,7 +5,7 @@ import { notFoundMiddleware } from "./middleware/settings/not-found.middleware.j
 import { errorMiddleware } from "./middleware/settings/error.middleware.js";
 import cors from "cors";
 
-const PORT = 8080;
+const PORT = env.PORT ?? 8080;
 const app = express();
 
 app.use(cors({

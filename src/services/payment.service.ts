@@ -182,16 +182,25 @@ type MidtransStatusPayload = {
   transaction_id?: unknown;
   payment_type?: unknown;
   currency?: unknown;
+  status_code?: unknown;
 };
 
 const mapMidtransStatus = (payload: MidtransStatusPayload): string | null => {
   const transactionStatus = String(payload.transaction_status ?? "").toLowerCase();
   const fraudStatus = String(payload.fraud_status ?? "").toLowerCase();
+  const statusCode = String(payload.status_code ?? "");
 
-  if (transactionStatus === "settlement") return "paid";
+  // Midtrans documents status_code=200 and (when supplied) fraud_status=accept
+  // as the success conditions. Some lower-risk methods omit fraud_status.
+  const successIsVerified =
+    statusCode === "200" &&
+    (!fraudStatus || fraudStatus === "accept");
+
+  if (transactionStatus === "settlement") {
+    return successIsVerified ? "paid" : "pending";
+  }
   if (transactionStatus === "capture") {
-    // A card capture is successful only when accepted by Midtrans FDS.
-    return fraudStatus === "accept" ? "paid" : "pending";
+    return successIsVerified ? "paid" : "pending";
   }
   if (transactionStatus === "pending") return "pending";
   if (transactionStatus === "expire") return "expired";
@@ -214,8 +223,8 @@ const applyVerifiedMidtransStatus = async (payload: MidtransStatusPayload) => {
     return { updated: false, ignored: true, status: String(payload.transaction_status ?? "unknown") };
   }
 
-  // Lock the row so duplicate/out-of-order webhook and manual status checks
-  // cannot regress a paid transaction or emit duplicate paid notifications.
+  // Apply the state transition atomically. A paid transaction can never
+  // regress when an older pending/failed notification arrives later.
   const result = await pool.query(
     `
     WITH current_payment AS (
