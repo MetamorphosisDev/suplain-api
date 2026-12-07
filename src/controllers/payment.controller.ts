@@ -24,9 +24,12 @@ export const createPayment = async (
       return sendError(res, 400, "ID pesanan tidak valid.");
     }
 
+    const paymentMethodId = (req.body?.payment_method_id as string) || undefined;
+
     const result = await createPaymentService(
       validation.data.orderId,
-      req.user!.id
+      req.user!.id,
+      paymentMethodId
     );
 
     return sendSuccess(res, 201, "Pembayaran berhasil dibuat.", result);

@@ -34,7 +34,8 @@ export const SUPPORTED_PAYMENT_IDS = SUPPORTED_PAYMENT_METHODS.map(
 
 export const createPaymentService = async (
   orderId: number,
-  buyerId: string
+  buyerId: string,
+  paymentMethodId?: string
 ) => {
   const order = await pool.query(
     `
@@ -69,11 +70,12 @@ export const createPaymentService = async (
     throw new Error("Pesanan sudah dibayar.");
   }
 
-  if (payment?.payment_status === "pending" && payment.snap_token) {
-    return payment;
-  }
-
+  // Always create a new snap token so user can retry with a different method
+  // or if the previous token expired. Overwrites the pending row via ON CONFLICT.
   const midtransOrderId = `SUPLAIN-${orderId}-${Date.now()}`;
+
+  // Force a specific payment method if provided by the client.
+  const paymentParams = paymentMethodId ? [{ method: paymentMethodId }] : undefined;
 
   const transaction = await snap.createTransaction({
     transaction_details: {
@@ -81,6 +83,7 @@ export const createPaymentService = async (
       gross_amount: amount,
     },
     enabled_payments: SUPPORTED_PAYMENT_IDS,
+    payment_params: paymentParams,
   } as any);
 
   const result = await pool.query(
@@ -91,9 +94,10 @@ export const createPaymentService = async (
       midtrans_order_id,
       snap_token,
       redirect_url,
-      payment_status
+      payment_status,
+      payment_method
     )
-    VALUES ($1, $2, $3, $4, $5, 'pending')
+    VALUES ($1, $2, $3, $4, $5, 'pending', $6)
     ON CONFLICT (order_id)
     DO UPDATE SET
       amount = EXCLUDED.amount,
@@ -102,6 +106,7 @@ export const createPaymentService = async (
       redirect_url = EXCLUDED.redirect_url,
       transaction_id = NULL,
       payment_status = 'pending',
+      payment_method = EXCLUDED.payment_method,
       updated_at = NOW()
     RETURNING *
     `,
@@ -111,6 +116,7 @@ export const createPaymentService = async (
       midtransOrderId,
       transaction.token,
       transaction.redirect_url,
+      paymentMethodId ?? null,
     ]
   );
 
