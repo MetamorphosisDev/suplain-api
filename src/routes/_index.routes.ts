@@ -13,6 +13,7 @@ import businessinformationRouter from "./business-information.routes.js";
 import productStockMovementRouter from "./product-stock-movement.routes.js";
 import orderRouter from "./order.routes.js";
 import paymentRouter from "./payment.routes.js";
+import refundRouter from "./refund.routes.js";
 import notificationRouter from "./notification.routes.js";
 import { midtransNotification } from "../controllers/payment.controller.js";
 
@@ -32,6 +33,7 @@ router.use("/business-information", businessinformationRouter);
 router.use("/product/stock-movements", productStockMovementRouter);
 router.use("/orders", orderRouter);
 router.use("/payments", paymentRouter);
+router.use("/refunds", refundRouter);
 router.use("/notifications", notificationRouter);
 router.use("/categories", categoryRouter);
 router.use("/product-units", productUnitRouter);

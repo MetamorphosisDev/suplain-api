@@ -3,6 +3,8 @@ import { Router } from "express";
 import {
   createPayment,
   getPaymentByOrder,
+  getPaymentsHistory,
+  getPaymentMethods,
 } from "../controllers/payment.controller.js";
 
 import { authMiddleware } from "../middleware/auth.middleware.js";
@@ -23,6 +25,20 @@ router.get(
   "/:orderId",
   authMiddleware,
   getPaymentByOrder
+);
+
+// payment history (owner)
+router.get(
+  "/",
+  authMiddleware,
+  authorize("owner"),
+  getPaymentsHistory
+);
+
+// available payment methods
+router.get(
+  "/methods",
+  getPaymentMethods
 );
 
 export default router;

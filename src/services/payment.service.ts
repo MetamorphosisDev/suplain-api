@@ -1,7 +1,34 @@
-
 import { pool } from "../config/db.js";
 import { snap } from "../config/midtrans.js";
 import { verifyMidtransSignature } from "../utils/midtrans-sign.js";
+import { createNotificationService } from "./notification.service.js";
+
+/**
+ * Supported Midtrans payment methods.
+ * Single source of truth: used both when creating a transaction and when
+ * exposing available methods to Flutter. Never hardcode QRIS as the only
+ * available method here.
+ */
+export const SUPPORTED_PAYMENT_METHODS: Array<{
+  id: string;
+  label: string;
+}> = [
+  { id: "qris", label: "QRIS" },
+  { id: "bca_va", label: "Virtual Account BCA" },
+  { id: "bni_va", label: "Virtual Account BNI" },
+  { id: "bri_va", label: "Virtual Account BRI" },
+  { id: "permata_va", label: "Virtual Account Permata" },
+  { id: "other_va", label: "Virtual Account Lainnya" },
+  { id: "bank_transfer", label: "Transfer Bank" },
+  { id: "gopay", label: "GoPay" },
+  { id: "shopeepay", label: "ShopeePay" },
+  { id: "indomaret", label: "Indomaret" },
+  { id: "alfamart", label: "Alfamart" },
+];
+
+export const SUPPORTED_PAYMENT_IDS = SUPPORTED_PAYMENT_METHODS.map(
+  (m) => m.id
+);
 
 // create payment
 
@@ -27,7 +54,7 @@ export const createPaymentService = async (
 
   const amount = Number(data.total_price);
 
-  if (amount <= 0 || !Number.isSafeInteger(amount)) {
+  if (amount <= 0 || !Number.isFinite(amount)) {
     throw new Error("Nominal pembayaran tidak valid.");
   }
 
@@ -53,19 +80,7 @@ export const createPaymentService = async (
       order_id: midtransOrderId,
       gross_amount: amount,
     },
-    enabled_payments: [
-      "gopay",
-      "shopeepay",
-      "bank_transfer",
-      "qris",
-      "permata_va",
-      "bca_va",
-      "bni_va",
-      "bri_va",
-      "other_va",
-      "indomaret",
-      "alfamart"
-    ],
+    enabled_payments: SUPPORTED_PAYMENT_IDS,
   } as any);
 
   const result = await pool.query(
@@ -103,6 +118,7 @@ export const createPaymentService = async (
 };
 
 // get payment
+
 export const getPaymentByOrderService = async (
   orderId: number,
   userId: string
@@ -125,7 +141,41 @@ export const getPaymentByOrderService = async (
   return result.rows[0];
 };
 
+// payment history (owner)
+
+export const getPaymentsHistoryService = async (buyerId: string) => {
+  const result = await pool.query(
+    `
+    SELECT
+      p.id,
+      p.amount,
+      p.payment_method,
+      p.payment_status,
+      p.midtrans_order_id,
+      p.transaction_id,
+      p.created_at,
+      p.updated_at,
+      o.order_number,
+      o.supplier_id
+    FROM payments p
+    JOIN orders o ON o.id = p.order_id
+    WHERE o.buyer_id = $1
+    ORDER BY p.created_at DESC
+    `,
+    [buyerId]
+  );
+
+  return result.rows;
+};
+
+// available payment methods
+
+export const getPaymentMethodsService = () => {
+  return SUPPORTED_PAYMENT_METHODS;
+};
+
 // midtrans notification
+
 export const handlePaymentNotificationService = async (
   notification: Record<string, unknown>
 ) => {
@@ -149,6 +199,7 @@ export const handlePaymentNotificationService = async (
 
   const midtransStatus = notification.transaction_status as string;
   const grossAmount = Number(notification.gross_amount ?? 0);
+  const paymentType = String(notification.payment_type ?? "");
 
   let status: string;
 
@@ -172,18 +223,23 @@ export const handlePaymentNotificationService = async (
     UPDATE payments
     SET
       payment_status = CASE
+        -- Once paid, never regress to another status.
         WHEN payment_status = 'paid' THEN 'paid'
+        -- Do not resurrect terminal states from stale/out-of-order notifications.
+        WHEN payment_status IN ('rejected', 'expired') THEN payment_status
         ELSE $1
       END,
       transaction_id = COALESCE($2, transaction_id),
+      payment_method = COALESCE($3, payment_method),
       updated_at = NOW()
-    WHERE midtrans_order_id = $3
-      AND amount = $4
+    WHERE midtrans_order_id = $4
+      AND amount = $5
     RETURNING *
     `,
     [
       status,
       (notification.transaction_id as string) ?? null,
+      paymentType || null,
       orderId,
       grossAmount,
     ]
@@ -194,6 +250,30 @@ export const handlePaymentNotificationService = async (
     return { updated: false, message: "Payment record not found." };
   }
 
-  return result.rows[0];
-};
+  const updated = result.rows[0];
 
+  // Notify buyer when payment is successfully settled.
+  if (status === "paid") {
+    try {
+      const orderResult = await pool.query(
+        "SELECT id, order_number, buyer_id FROM orders WHERE id = $1",
+        [updated.order_id]
+      );
+      const order = orderResult.rows[0];
+      if (order) {
+        await createNotificationService(
+          String(order.buyer_id),
+          "Pembayaran Berhasil",
+          `Pembayaran pesanan ${order.order_number} telah dikonfirmasi.`,
+          "payment_paid",
+          Number(order.id)
+        );
+      }
+    } catch (error) {
+      // Notification failure must not fail the webhook response.
+      console.error("Gagal mengirim notifikasi pembayaran:", error);
+    }
+  }
+
+  return updated;
+};

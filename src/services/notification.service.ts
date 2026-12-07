@@ -11,6 +11,7 @@ export const createNotificationService = async (
     | "order_rejected"
     | "order_completed"
     | "order_cancelled"
+    | "payment_paid"
     | "stock_update",
   orderId?: number
 ) => {
