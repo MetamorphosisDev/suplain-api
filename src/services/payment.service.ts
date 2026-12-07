@@ -1,271 +1,128 @@
 import { pool } from "../config/db.js";
-import { snap, midtransTransaction } from "../config/midtrans.js";
+import { snap } from "../config/midtrans.js";
 import { verifyMidtransSignature } from "../utils/midtrans-sign.js";
 import { createNotificationService } from "./notification.service.js";
 
-type PaymentStatus = "pending" | "paid" | "rejected" | "expired";
+/**
+ * Supported Midtrans payment methods.
+ * Single source of truth: used both when creating a transaction and when
+ * exposing available methods to Flutter. Never hardcode QRIS as the only
+ * available method here.
+ */
+export const SUPPORTED_PAYMENT_METHODS: Array<{
+  id: string;
+  label: string;
+}> = [
+  { id: "qris", label: "QRIS" },
+  { id: "bca_va", label: "Virtual Account BCA" },
+  { id: "bni_va", label: "Virtual Account BNI" },
+  { id: "bri_va", label: "Virtual Account BRI" },
+  { id: "permata_va", label: "Virtual Account Permata" },
+  { id: "other_va", label: "Virtual Account Lainnya" },
+  { id: "bank_transfer", label: "Transfer Bank" },
+  { id: "gopay", label: "GoPay" },
+  { id: "shopeepay", label: "ShopeePay" },
+  { id: "indomaret", label: "Indomaret" },
+  { id: "alfamart", label: "Alfamart" },
+];
 
-const toAmount = (value: unknown): number => {
-  const amount = typeof value === "number" ? value : Number(value);
+export const SUPPORTED_PAYMENT_IDS = SUPPORTED_PAYMENT_METHODS.map(
+  (m) => m.id
+);
+
+// Create a Snap transaction. Payment methods are selected by the customer
+// inside Midtrans Snap, not by a separate Suplain payment-method screen.
+export const createPaymentService = async (
+  orderId: number,
+  buyerId: string,
+) => {
+  const order = await pool.query(
+    `SELECT id, total_price, status FROM orders WHERE id = $1 AND buyer_id = $2`,
+    [orderId, buyerId]
+  );
+
+  const data = order.rows[0];
+  if (!data) throw new Error("Pesanan tidak ditemukan.");
+  if (data.status !== "confirmed") {
+    throw new Error("Pesanan belum dikonfirmasi supplier.");
+  }
+
+  const amount = Number(data.total_price);
   if (!Number.isSafeInteger(amount) || amount <= 0) {
     throw new Error("Nominal pembayaran tidak valid.");
   }
-  return amount;
-};
 
-const mapMidtransStatus = (transaction: Record<string, unknown>): PaymentStatus | null => {
-  const status = String(transaction.transaction_status ?? "").toLowerCase();
-  const fraudStatus = String(transaction.fraud_status ?? "").toLowerCase();
-
-  if (status === "settlement") return "paid";
-  if (status === "capture") {
-    if (fraudStatus === "deny") return "rejected";
-    if (fraudStatus === "challenge") return "pending";
-    return "paid";
-  }
-  if (status === "pending") return "pending";
-  if (status === "expire") return "expired";
-  if (["deny", "cancel", "failure"].includes(status)) return "rejected";
-  return null;
-};
-
-const notifyBuyerPaid = async (payment: Record<string, unknown>) => {
-  try {
-    const orderResult = await pool.query(
-      "SELECT id, order_number, buyer_id FROM orders WHERE id = $1",
-      [payment.order_id]
-    );
-    const order = orderResult.rows[0];
-    if (order) {
-      await createNotificationService(
-        String(order.buyer_id),
-        "Pembayaran Berhasil",
-        `Pembayaran pesanan ${order.order_number} telah dikonfirmasi.`,
-        "payment_paid",
-        Number(order.id)
-      );
-    }
-  } catch (error) {
-    console.error(
-      "Gagal mengirim notifikasi pembayaran:",
-      error instanceof Error ? error.message : error
-    );
-  }
-};
-
-const syncPaymentFromMidtrans = async (
-  midtransOrderId: string,
-  expectedAmount: number
-) => {
-  const currentResult = await pool.query(
-    "SELECT * FROM payments WHERE midtrans_order_id = $1",
-    [midtransOrderId]
+  const existingResult = await pool.query(
+    "SELECT * FROM payments WHERE order_id = $1",
+    [orderId]
   );
-  const current = currentResult.rows[0];
-  if (!current) return null;
+  const existing = existingResult.rows[0];
 
-  const transaction = (await midtransTransaction.status(
-    midtransOrderId
-  )) as Record<string, unknown>;
-
-  const returnedAmount = Number(transaction.gross_amount);
-  if (!Number.isFinite(returnedAmount) || Math.round(returnedAmount) !== expectedAmount) {
-    throw new Error("Nominal transaksi Midtrans tidak sesuai dengan pesanan.");
+  if (existing?.payment_status === "paid") {
+    throw new Error("Pesanan sudah dibayar.");
   }
 
-  const status = mapMidtransStatus(transaction);
-  if (!status) return null;
+  // Reconcile before reusing a pending checkout. This catches a successful
+  // transaction even if its webhook has not arrived yet, and permits a fresh
+  // Snap transaction only after Midtrans confirms the previous one expired
+  // or was rejected.
+  if (existing?.payment_status === "pending") {
+    const latestPayment = await checkPaymentStatusService(orderId, buyerId);
+    if (latestPayment?.payment_status === "paid") {
+      throw new Error("Pesanan sudah dibayar.");
+    }
+    if (
+      latestPayment?.payment_status === "pending" &&
+      latestPayment.snap_token &&
+      latestPayment.redirect_url
+    ) {
+      return latestPayment;
+    }
+  }
+
+  const midtransOrderId = `SUPLAIN-${orderId}-${Date.now()}`;
+  const transaction = await snap.createTransaction({
+    transaction_details: {
+      order_id: midtransOrderId,
+      gross_amount: amount,
+    },
+  });
 
   const result = await pool.query(
     `
-    UPDATE payments
-    SET
-      payment_status = CASE
-        WHEN payment_status = 'paid' THEN 'paid'
-        WHEN $1 = 'paid' THEN 'paid'
-        WHEN payment_status IN ('rejected', 'expired') THEN payment_status
-        ELSE $1
-      END,
-      transaction_id = COALESCE($2, transaction_id),
-      payment_method = COALESCE($3, payment_method),
+    INSERT INTO payments (
+      order_id, amount, midtrans_order_id, snap_token, redirect_url,
+      payment_status, payment_method
+    )
+    VALUES ($1, $2, $3, $4, $5, 'pending', NULL)
+    ON CONFLICT (order_id)
+    DO UPDATE SET
+      amount = EXCLUDED.amount,
+      midtrans_order_id = EXCLUDED.midtrans_order_id,
+      snap_token = EXCLUDED.snap_token,
+      redirect_url = EXCLUDED.redirect_url,
+      transaction_id = NULL,
+      payment_status = 'pending',
+      payment_method = NULL,
       updated_at = NOW()
-    WHERE midtrans_order_id = $4
+    WHERE payments.payment_status <> 'paid'
     RETURNING *
     `,
-    [
-      status,
-      transaction.transaction_id == null ? null : String(transaction.transaction_id),
-      transaction.payment_type == null ? null : String(transaction.payment_type),
-      midtransOrderId,
-    ]
+    [orderId, amount, midtransOrderId, transaction.token, transaction.redirect_url]
   );
 
-  const updated = result.rows[0] ?? null;
-  if (updated && current.payment_status !== "paid" && updated.payment_status === "paid") {
-    await notifyBuyerPaid(updated);
+  if (!result.rows[0]) {
+    throw new Error("Pembayaran sudah diproses. Perbarui status pesanan.");
   }
-  return updated;
+  return result.rows[0];
 };
 
-/**
- * Create or resume one Midtrans Snap transaction for one confirmed order.
- * The order row is locked so concurrent requests cannot create duplicate
- * active transactions for the same order.
- */
-export const createPaymentService = async (orderId: string, buyerId: string) => {
-  const client = await pool.connect();
+// get payment
 
-  try {
-    await client.query("BEGIN");
-
-    const orderResult = await client.query(
-      `
-      SELECT id, total_price, status
-      FROM orders
-      WHERE id = $1 AND buyer_id = $2
-      FOR UPDATE
-      `,
-      [orderId, buyerId]
-    );
-    const order = orderResult.rows[0];
-
-    if (!order) throw new Error("Pesanan tidak ditemukan.");
-    if (order.status !== "confirmed") {
-      throw new Error("Pesanan belum dikonfirmasi supplier.");
-    }
-
-    const amount = toAmount(order.total_price);
-
-    const existingResult = await client.query(
-      "SELECT * FROM payments WHERE order_id = $1 FOR UPDATE",
-      [orderId]
-    );
-    let existing = existingResult.rows[0];
-    let notifyAfterCommit: Record<string, unknown> | null = null;
-
-    if (existing?.payment_status === "paid") {
-      await client.query("COMMIT");
-      return existing;
-    }
-
-    // Resume an existing pending transaction instead of creating a new one.
-    // First ask Midtrans for its latest state. If the status API is temporarily
-    // unavailable, reuse the existing token rather than risking a duplicate.
-    if (
-      existing?.payment_status === "pending" &&
-      existing.snap_token &&
-      existing.midtrans_order_id
-    ) {
-      try {
-        const synced = await midtransTransaction.status(
-          String(existing.midtrans_order_id)
-        ) as Record<string, unknown>;
-        const returnedAmount = Number(synced.gross_amount);
-        if (!Number.isFinite(returnedAmount) || Math.round(returnedAmount) !== amount) {
-          throw new Error("Nominal transaksi Midtrans tidak sesuai dengan pesanan.");
-        }
-
-        const status = mapMidtransStatus(synced);
-        if (status) {
-          const updateResult = await client.query(
-            `
-            UPDATE payments
-            SET
-              payment_status = CASE
-                WHEN payment_status = 'paid' THEN 'paid'
-                WHEN $1 = 'paid' THEN 'paid'
-                WHEN payment_status IN ('rejected', 'expired') THEN payment_status
-                ELSE $1
-              END,
-              transaction_id = COALESCE($2, transaction_id),
-              payment_method = COALESCE($3, payment_method),
-              updated_at = NOW()
-            WHERE id = $4
-            RETURNING *
-            `,
-            [
-              status,
-              synced.transaction_id == null ? null : String(synced.transaction_id),
-              synced.payment_type == null ? null : String(synced.payment_type),
-              existing.id,
-            ]
-          );
-          const previousStatus = existing.payment_status;
-          existing = updateResult.rows[0] ?? existing;
-          if (previousStatus !== "paid" && existing.payment_status === "paid") {
-            notifyAfterCommit = existing;
-          }
-        }
-      } catch (error) {
-        // A status lookup failure must not create a second transaction.
-        if (error instanceof Error && error.message.includes("Nominal transaksi")) {
-          throw error;
-        }
-      }
-
-      if (existing.payment_status === "paid") {
-        await client.query("COMMIT");
-        if (notifyAfterCommit) await notifyBuyerPaid(notifyAfterCommit);
-        return existing;
-      }
-      if (existing.payment_status === "pending") {
-        await client.query("COMMIT");
-        return existing;
-      }
-    }
-
-    const midtransOrderId = `SUPLAIN-${String(order.id)}-${Date.now()}`;
-    const transaction = await snap.createTransaction({
-      transaction_details: {
-        order_id: midtransOrderId,
-        gross_amount: amount,
-      },
-      // Leave channel selection to Midtrans Snap and the merchant dashboard.
-    });
-
-    if (!transaction.token || !transaction.redirect_url) {
-      throw new Error("Midtrans tidak mengembalikan data checkout yang lengkap.");
-    }
-
-    const paymentResult = await client.query(
-      `
-      INSERT INTO payments (
-        order_id,
-        amount,
-        midtrans_order_id,
-        snap_token,
-        redirect_url,
-        payment_status,
-        payment_method
-      )
-      VALUES ($1, $2, $3, $4, $5, 'pending', NULL)
-      ON CONFLICT (order_id)
-      DO UPDATE SET
-        amount = EXCLUDED.amount,
-        midtrans_order_id = EXCLUDED.midtrans_order_id,
-        snap_token = EXCLUDED.snap_token,
-        redirect_url = EXCLUDED.redirect_url,
-        transaction_id = NULL,
-        payment_status = 'pending',
-        payment_method = NULL,
-        updated_at = NOW()
-      RETURNING *
-      `,
-      [orderId, amount, midtransOrderId, transaction.token, transaction.redirect_url]
-    );
-
-    await client.query("COMMIT");
-    return paymentResult.rows[0];
-  } catch (error) {
-    await client.query("ROLLBACK");
-    throw error;
-  } finally {
-    client.release();
-  }
-};
-
-/** Retrieve payment for an order and refresh pending state from Midtrans. */
-export const getPaymentByOrderService = async (orderId: string, userId: string) => {
+export const getPaymentByOrderService = async (
+  orderId: number,
+  userId: string
+) => {
   const result = await pool.query(
     `
     SELECT p.*
@@ -277,34 +134,20 @@ export const getPaymentByOrderService = async (orderId: string, userId: string) 
     [orderId, userId]
   );
 
-  const payment = result.rows[0];
-  if (!payment) throw new Error("Pembayaran tidak ditemukan.");
-
-  if (payment.payment_status === "pending" && payment.midtrans_order_id) {
-    try {
-      const refreshed = await syncPaymentFromMidtrans(
-        String(payment.midtrans_order_id),
-        toAmount(payment.amount)
-      );
-      return refreshed ?? payment;
-    } catch (error) {
-      // The stored state remains usable when Midtrans is temporarily offline.
-      console.error(
-        "Gagal memperbarui status pembayaran dari Midtrans:",
-        error instanceof Error ? error.message : error
-      );
-    }
+  if (!result.rows[0]) {
+    throw new Error("Pembayaran tidak ditemukan.");
   }
 
-  return payment;
+  return result.rows[0];
 };
+
+// payment history (owner)
 
 export const getPaymentsHistoryService = async (buyerId: string) => {
   const result = await pool.query(
     `
     SELECT
       p.id,
-      p.order_id,
       p.amount,
       p.payment_method,
       p.payment_status,
@@ -325,92 +168,177 @@ export const getPaymentsHistoryService = async (buyerId: string) => {
   return result.rows;
 };
 
-/** Process a signed Midtrans notification idempotently. */
+// available payment methods
+
+export const getPaymentMethodsService = () => {
+  return SUPPORTED_PAYMENT_METHODS;
+};
+
+type MidtransStatusPayload = {
+  order_id?: unknown;
+  transaction_status?: unknown;
+  fraud_status?: unknown;
+  gross_amount?: unknown;
+  transaction_id?: unknown;
+  payment_type?: unknown;
+  currency?: unknown;
+};
+
+const mapMidtransStatus = (payload: MidtransStatusPayload): string | null => {
+  const transactionStatus = String(payload.transaction_status ?? "").toLowerCase();
+  const fraudStatus = String(payload.fraud_status ?? "").toLowerCase();
+
+  if (transactionStatus === "settlement") return "paid";
+  if (transactionStatus === "capture") {
+    // A card capture is successful only when accepted by Midtrans FDS.
+    return fraudStatus === "accept" ? "paid" : "pending";
+  }
+  if (transactionStatus === "pending") return "pending";
+  if (transactionStatus === "expire") return "expired";
+  if (["deny", "cancel", "failure"].includes(transactionStatus)) return "rejected";
+  return null;
+};
+
+const applyVerifiedMidtransStatus = async (payload: MidtransStatusPayload) => {
+  const midtransOrderId = String(payload.order_id ?? "");
+  const amount = Number(payload.gross_amount ?? NaN);
+  const nextStatus = mapMidtransStatus(payload);
+
+  if (!midtransOrderId || !Number.isFinite(amount) || amount <= 0) {
+    throw new Error("Data transaksi Midtrans tidak valid.");
+  }
+  if (String(payload.currency ?? "") !== "IDR") {
+    throw new Error("Mata uang transaksi Midtrans tidak sesuai.");
+  }
+  if (!nextStatus) {
+    return { updated: false, ignored: true, status: String(payload.transaction_status ?? "unknown") };
+  }
+
+  // Lock the row so duplicate/out-of-order webhook and manual status checks
+  // cannot regress a paid transaction or emit duplicate paid notifications.
+  const result = await pool.query(
+    `
+    WITH current_payment AS (
+      SELECT id, payment_status, order_id
+      FROM payments
+      WHERE midtrans_order_id = $1 AND amount = $2
+      FOR UPDATE
+    ), updated_payment AS (
+      UPDATE payments AS p
+      SET
+        payment_status = CASE
+          WHEN current_payment.payment_status = 'paid' THEN 'paid'
+          WHEN current_payment.payment_status IN ('rejected', 'expired')
+            AND $3 = 'pending' THEN current_payment.payment_status
+          ELSE $3
+        END,
+        transaction_id = COALESCE($4, p.transaction_id),
+        payment_method = COALESCE($5, p.payment_method),
+        updated_at = NOW()
+      FROM current_payment
+      WHERE p.id = current_payment.id
+      RETURNING p.*, current_payment.payment_status AS previous_status
+    )
+    SELECT * FROM updated_payment
+    `,
+    [
+      midtransOrderId,
+      amount,
+      nextStatus,
+      payload.transaction_id ? String(payload.transaction_id) : null,
+      payload.payment_type ? String(payload.payment_type) : null,
+    ]
+  );
+
+  const updated = result.rows[0];
+  if (!updated) {
+    throw new Error("Pembayaran tidak ditemukan atau nominal transaksi tidak cocok.");
+  }
+
+  if (updated.payment_status === "paid" && updated.previous_status !== "paid") {
+    try {
+      const orderResult = await pool.query(
+        "SELECT id, order_number, buyer_id FROM orders WHERE id = $1",
+        [updated.order_id]
+      );
+      const order = orderResult.rows[0];
+      if (order) {
+        await createNotificationService(
+          String(order.buyer_id),
+          "Pembayaran Berhasil",
+          `Pembayaran pesanan ${order.order_number} telah dikonfirmasi.`,
+          "payment_paid",
+          Number(order.id)
+        );
+      }
+    } catch (error) {
+      console.error("Gagal mengirim notifikasi pembayaran:", error);
+    }
+  }
+
+  const { previous_status: _previousStatus, ...payment } = updated;
+  return payment;
+};
+
+// Called by Flutter's explicit "Periksa Status" action. Midtrans is the
+// source of truth; webhook remains the asynchronous fallback/primary update.
+export const checkPaymentStatusService = async (orderId: number, userId: string) => {
+  const paymentResult = await pool.query(
+    `
+    SELECT p.*
+    FROM payments p
+    JOIN orders o ON o.id = p.order_id
+    WHERE p.order_id = $1 AND o.buyer_id = $2
+    `,
+    [orderId, userId]
+  );
+  const payment = paymentResult.rows[0];
+  if (!payment) throw new Error("Pembayaran tidak ditemukan.");
+  if (payment.payment_status === "paid") return payment;
+
+  try {
+    const status = await snap.transaction.status(String(payment.midtrans_order_id));
+    if (String(status.order_id ?? "") !== String(payment.midtrans_order_id)) {
+      throw new Error("Order ID dari Midtrans tidak cocok.");
+    }
+    if (String(status.currency ?? "") !== "IDR") {
+      throw new Error("Mata uang transaksi Midtrans tidak sesuai.");
+    }
+    const midtransAmount = Number(status.gross_amount ?? NaN);
+    if (!Number.isFinite(midtransAmount) || midtransAmount !== Number(payment.amount)) {
+      throw new Error("Nominal transaksi Midtrans tidak cocok.");
+    }
+    await applyVerifiedMidtransStatus(status as MidtransStatusPayload);
+  } catch (error) {
+    // Snap may return 404 until the customer has selected a payment method.
+    // This is a legitimate pending state, not a reason to mark payment failed.
+    const statusCode = (error as { httpStatusCode?: number })?.httpStatusCode;
+    if (statusCode !== 404) throw error;
+  }
+
+  const refreshed = await pool.query(
+    "SELECT * FROM payments WHERE order_id = $1",
+    [orderId]
+  );
+  return refreshed.rows[0] ?? payment;
+};
+
+// Midtrans HTTP notification (signature verified before applying status).
 export const handlePaymentNotificationService = async (
   notification: Record<string, unknown>
 ) => {
-  const midtransOrderId = notification.order_id;
-  if (typeof midtransOrderId !== "string" || !midtransOrderId.trim()) {
+  const orderId = notification.order_id;
+  if (typeof orderId !== "string") {
     throw new Error("Order ID Midtrans tidak valid.");
   }
 
   const isValidSignature = verifyMidtransSignature({
-    order_id: midtransOrderId,
+    order_id: orderId,
     status_code: String(notification.status_code ?? ""),
-    gross_amount: String(notification.gross_amount ?? ""),
+    gross_amount: String(notification.gross_amount ?? "0"),
     signature_key: String(notification.signature_key ?? ""),
   });
   if (!isValidSignature) throw new Error("Signature Midtrans tidak valid.");
 
-  const amount = Number(notification.gross_amount);
-  if (!Number.isFinite(amount) || amount <= 0) {
-    throw new Error("Nominal notifikasi Midtrans tidak valid.");
-  }
-
-  const status = mapMidtransStatus(notification);
-  if (!status) {
-    return { ignored: true, status: String(notification.transaction_status ?? "unknown") };
-  }
-
-  const client = await pool.connect();
-  let updatedPayment: Record<string, unknown> | null = null;
-  let becamePaid = false;
-
-  try {
-    await client.query("BEGIN");
-    const currentResult = await client.query(
-      `SELECT * FROM payments WHERE midtrans_order_id = $1 FOR UPDATE`,
-      [midtransOrderId]
-    );
-    const current = currentResult.rows[0];
-
-    if (!current) {
-      throw new Error("Payment record not found for Midtrans notification.");
-    }
-
-    if (Math.round(Number(current.amount)) !== Math.round(amount)) {
-      throw new Error("Nominal notifikasi Midtrans tidak sesuai.");
-    }
-
-    const nextStatus: PaymentStatus =
-      current.payment_status === "paid" ||
-      (status !== "paid" && ["rejected", "expired"].includes(current.payment_status))
-        ? current.payment_status
-        : status;
-
-    const updateResult = await client.query(
-      `
-      UPDATE payments
-      SET
-        payment_status = $1,
-        transaction_id = COALESCE($2, transaction_id),
-        payment_method = COALESCE($3, payment_method),
-        updated_at = NOW()
-      WHERE id = $4
-      RETURNING *
-      `,
-      [
-        nextStatus,
-        notification.transaction_id == null ? null : String(notification.transaction_id),
-        notification.payment_type == null ? null : String(notification.payment_type),
-        current.id,
-      ]
-    );
-
-    updatedPayment = updateResult.rows[0] ?? null;
-    becamePaid = current.payment_status !== "paid" && nextStatus === "paid";
-    await client.query("COMMIT");
-  } catch (error) {
-    await client.query("ROLLBACK");
-    throw error;
-  } finally {
-    client.release();
-  }
-
-  // Notifications are best-effort and only emitted on the first transition to paid.
-  if (becamePaid && updatedPayment) {
-    await notifyBuyerPaid(updatedPayment);
-  }
-
-  return updatedPayment ?? { updated: false };
+  return applyVerifiedMidtransStatus(notification as MidtransStatusPayload);
 };

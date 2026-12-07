@@ -243,7 +243,9 @@ export const updateOrderStatusService = async (
 ) => {
   const client = await pool.connect();
 
-  if (!/^[1-9]\d*$/.test(orderId)) {
+  // cast orderid to number since orders.id is bigint
+  const orderIdNum = parseInt(orderId, 10);
+  if (isNaN(orderIdNum)) {
     throw new Error("Invalid order ID");
   }
 
@@ -261,7 +263,7 @@ export const updateOrderStatusService = async (
         AND supplier_id = $2
       FOR UPDATE
       `,
-      [orderId, supplierId]
+      [orderIdNum, supplierId]
     );
 
     const currentOrder = currentResult.rows[0];
@@ -284,18 +286,6 @@ export const updateOrderStatusService = async (
       return null;
     }
 
-    // A supplier cannot complete an order before the owner payment is verified.
-    if (status === "completed") {
-      const paymentResult = await client.query(
-        "SELECT payment_status FROM payments WHERE order_id = $1 FOR UPDATE",
-        [orderId]
-      );
-      if (paymentResult.rows[0]?.payment_status !== "paid") {
-        await client.query("ROLLBACK");
-        throw new Error("Pesanan hanya dapat diselesaikan setelah pembayaran terkonfirmasi.");
-      }
-    }
-
     // If confirming a pending order, deduct stock
     if (previousStatus === "pending" && status === "confirmed") {
       // fetch order items with current product stock
@@ -313,7 +303,7 @@ export const updateOrderStatusService = async (
           AND p.is_available = TRUE
           AND p.supplier_id = $2
         `,
-        [orderId, supplierId]
+        [orderIdNum, supplierId]
       );
 
       const items = itemsResult.rows;
@@ -381,7 +371,7 @@ export const updateOrderStatusService = async (
             -quantity, // negative for OUT movement
             Number(stock_before),
             Number(stock_after),
-            orderId,
+            orderIdNum,
             `Konfirmasi pesanan ${currentOrder.order_number}`,
             supplierId
           ]
@@ -402,7 +392,7 @@ export const updateOrderStatusService = async (
       WHERE id = $2
       RETURNING *
       `,
-      [status, orderId]
+      [status, orderIdNum]
     );
 
     updatedOrder = result.rows[0];
@@ -418,7 +408,7 @@ export const updateOrderStatusService = async (
       )
       VALUES ($1, $2, $3, $4)
       `,
-      [orderId, previousStatus, status, supplierId]
+      [orderIdNum, previousStatus, status, supplierId]
     );
 
     await client.query("COMMIT");
