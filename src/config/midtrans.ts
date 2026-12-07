@@ -8,14 +8,16 @@ export const snap = new midtransClient.Snap({
   clientKey: env.MIDTRANS_CLIENT_KEY,
 });
 
-// The official midtrans-client runtime exposes transaction.status() and
-// transaction.notification() on Snap, but @types/midtrans-client 1.4.0
-// omits the `transaction` member from its Snap declaration. Keep the SDK
-// boundary structurally typed instead of leaking `any` into payment services.
 interface MidtransTransactionApi {
   status(orderId: string): Promise<Record<string, unknown>>;
+
   notification(
     notification: Record<string, unknown>
+  ): Promise<Record<string, unknown>>;
+
+  refund(
+    transactionId: string,
+    parameters: Record<string, unknown>
   ): Promise<Record<string, unknown>>;
 }
 
