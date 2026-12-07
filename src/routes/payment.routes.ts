@@ -12,22 +12,11 @@ import { authorize } from "../middleware/role.middleware.js";
 
 const router = Router();
 
-// create payment (owner)
-router.post(
-  "/:orderId",
-  authMiddleware,
-  authorize("owner"),
-  createPayment
-);
+// Static routes must be registered before dynamic routes such as /:orderId.
+// Otherwise GET /methods is interpreted as GET /:orderId with orderId="methods".
+router.get("/methods", getPaymentMethods);
 
-// get payment (owner / supplier terkait)
-router.get(
-  "/:orderId",
-  authMiddleware,
-  getPaymentByOrder
-);
-
-// payment history (owner)
+// Payment history (owner)
 router.get(
   "/",
   authMiddleware,
@@ -35,10 +24,19 @@ router.get(
   getPaymentsHistory
 );
 
-// available payment methods
+// Create payment (owner)
+router.post(
+  "/:orderId",
+  authMiddleware,
+  authorize("owner"),
+  createPayment
+);
+
+// Get payment (owner / supplier terkait)
 router.get(
-  "/methods",
-  getPaymentMethods
+  "/:orderId",
+  authMiddleware,
+  getPaymentByOrder
 );
 
 export default router;

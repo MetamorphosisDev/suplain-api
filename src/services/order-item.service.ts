@@ -31,9 +31,12 @@ export const getOrderItemsService = async (
 ) => {
   const result = await pool.query(
     `
-    SELECT oi.*
+    SELECT
+      oi.*,
+      COALESCE(NULLIF(oi.product_image_url, ''), p.image_url) AS image_url
     FROM order_items oi
     JOIN orders o ON o.id = oi.order_id
+    LEFT JOIN products p ON p.code = oi.product_code
     WHERE o.id = $1
       AND (
         ($2 = 'owner' AND o.buyer_id = $3)
@@ -91,7 +94,8 @@ export const createOrderItemsService = async (
         unit_name,
         unit_price,
         quantity,
-        subtotal
+        subtotal,
+        product_image_url
       )
       SELECT
         $1,
@@ -100,7 +104,8 @@ export const createOrderItemsService = async (
         u.name,
         p.price,
         item.quantity,
-        ROUND(p.price * item.quantity)
+        ROUND(p.price * item.quantity),
+        p.image_url
       FROM jsonb_to_recordset($2::jsonb)
         AS item(product_code VARCHAR(20), quantity NUMERIC(12,3))
       JOIN products p ON p.code = item.product_code

@@ -156,7 +156,8 @@ export const createOrderService = async (
         unit_name,
         unit_price,
         quantity,
-        subtotal
+        subtotal,
+        product_image_url
       )
       SELECT
         $1,
@@ -165,7 +166,8 @@ export const createOrderService = async (
         u.name,
         p.price,
         item.quantity,
-        ROUND(p.price * item.quantity)
+        ROUND(p.price * item.quantity),
+        p.image_url
       FROM jsonb_to_recordset($2::jsonb)
         AS item(product_code VARCHAR(20), quantity NUMERIC(12,3))
       JOIN products p ON p.code = item.product_code
