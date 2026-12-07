@@ -18,9 +18,15 @@ export const createPayment = async (
   next: NextFunction
 ) => {
   try {
+    // DEBUG: Log incoming params
+    console.log('DEBUG: createPayment req.params =', req.params);
+    console.log('DEBUG: createPayment req.path =', req.path);
+    console.log('DEBUG: createPayment req.url =', req.url);
+    
     const validation = paymentOrderIdSchema.safeParse(req.params);
 
     if (!validation.success) {
+      console.log('DEBUG: Validation failed:', validation.error.issues);
       return sendError(res, 400, "ID pesanan tidak valid.");
     }
 
