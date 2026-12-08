@@ -163,7 +163,15 @@ export const createProduct = async (
     let imageUrl;
 
     if (req.file) {
-      imageUrl = await uploadImage(req.file, "suplain/products");
+      try {
+        imageUrl = await uploadImage(req.file, "suplain/products");
+      } catch (uploadError) {
+        return sendError(
+          res,
+          400,
+          (uploadError as Error).message ?? "Upload gambar gagal."
+        );
+      }
     }
 
     const productData = {
@@ -253,7 +261,15 @@ export const updateProduct = async (
     let imageUrl;
 
     if (req.file) {
-      imageUrl = await uploadImage(req.file, "suplain/products");
+      try {
+        imageUrl = await uploadImage(req.file, "suplain/products");
+      } catch (uploadError) {
+        return sendError(
+          res,
+          400,
+          (uploadError as Error).message ?? "Upload gambar gagal."
+        );
+      }
     }
 
     const productData = {
