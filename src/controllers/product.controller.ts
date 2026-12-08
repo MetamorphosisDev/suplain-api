@@ -22,9 +22,18 @@ import {
   updateProductStockSchema,
 } from "../validations/product.validation.js";
 
+// Parse boolean from JSON or multipart/form-data
+const parseBoolean = (value: unknown): boolean | undefined => {
+  if (value === undefined) return undefined;
+  if (value === true || value === "true") return true;
+  if (value === false || value === "false") return false;
+
+  return undefined;
+};
+
 // get all products
 export const getAllProduct = async (
-  req: Request,
+  _req: Request,
   res: Response,
   next: NextFunction
 ) => {
@@ -92,7 +101,12 @@ export const getProductsBySupplier = async (
     const products =
       await getAllProductByBusinessProfilesOwnerService(supplierId);
 
-    return sendSuccess(res, 200, "Berhasil mengambil produk supplier.", products);
+    return sendSuccess(
+      res,
+      200,
+      "Berhasil mengambil produk supplier.",
+      products
+    );
   } catch (error) {
     next(error);
   }
@@ -130,8 +144,10 @@ export const createProduct = async (
       description: req.body.description,
       price: Number(req.body.price),
       stock: Number(req.body.stock ?? 0),
-      minimum_order_quantity: Number(req.body.minimum_order_quantity ?? 1),
-      is_available: req.body.is_available !== "false",
+      minimum_order_quantity: Number(
+        req.body.minimum_order_quantity ?? 1
+      ),
+      is_available: parseBoolean(req.body.is_available) ?? true,
     };
 
     const validation = createProductSchema.safeParse(data);
@@ -145,6 +161,7 @@ export const createProduct = async (
     }
 
     let imageUrl;
+
     if (req.file) {
       imageUrl = await uploadImage(req.file, "suplain/products");
     }
@@ -163,9 +180,15 @@ export const createProduct = async (
     return sendSuccess(res, 201, "Produk berhasil ditambahkan.", product);
   } catch (error) {
     const code = (error as { code?: string }).code;
+
     if (code === "23505") {
-      return sendError(res, 409, "Nama produk sudah ada untuk supplier ini.");
+      return sendError(
+        res,
+        409,
+        "Nama produk sudah ada untuk supplier ini."
+      );
     }
+
     next(error);
   }
 };
@@ -190,6 +213,7 @@ export const updateProduct = async (
 
       name: req.body.name,
       description: req.body.description,
+
       price:
         req.body.price !== undefined
           ? Number(req.body.price)
@@ -205,11 +229,16 @@ export const updateProduct = async (
           ? Number(req.body.minimum_order_quantity)
           : undefined,
 
-      is_available:
-        req.body.is_available !== undefined
-          ? req.body.is_available === "true"
-          : undefined,
+      is_available: parseBoolean(req.body.is_available),
     };
+
+    // Reject invalid boolean values instead of silently ignoring them.
+    if (
+      req.body.is_available !== undefined &&
+      data.is_available === undefined
+    ) {
+      return sendError(res, 400, "Status ketersediaan produk tidak valid.");
+    }
 
     const validation = updateProductSchema.safeParse(data);
 
