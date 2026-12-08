@@ -58,7 +58,12 @@ export const updateProductSchema = z.object({
 
   name: createProductSchema.shape.name.optional(),
 
-  description: createProductSchema.shape.description.optional(),
+  // Update allows an empty description.
+  description: z
+    .string()
+    .trim()
+    .max(1000, "Deskripsi produk maksimal 1000 karakter")
+    .optional(),
 
   price: createProductSchema.shape.price.optional(),
 
@@ -67,7 +72,8 @@ export const updateProductSchema = z.object({
     .min(0, "Stok tidak boleh negatif")
     .optional(),
 
-  minimum_order_quantity: createProductSchema.shape.minimum_order_quantity.optional(),
+  minimum_order_quantity:
+    createProductSchema.shape.minimum_order_quantity.optional(),
 
   image_url: createProductSchema.shape.image_url.optional(),
 
