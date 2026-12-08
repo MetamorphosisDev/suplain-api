@@ -1,7 +1,7 @@
 
 import { z } from "zod";
 
-// create product
+// Create product
 export const createProductSchema = z.object({
   category_id: z
     .number()
@@ -21,7 +21,8 @@ export const createProductSchema = z.object({
 
   description: z
     .string()
-    .min(1, "Deskripsi wajib diisi")
+    .trim()
+    .min(1, "Deskripsi produk wajib diisi")
     .max(1000, "Deskripsi produk maksimal 1000 karakter"),
 
   price: z
@@ -49,30 +50,38 @@ export const createProductSchema = z.object({
     .default(true),
 });
 
-// update product
-// Create a fresh schema for updates without the stock default
-// stock default(0) would override existing stock when not provided
+// Update product
 export const updateProductSchema = z.object({
   category_id: createProductSchema.shape.category_id.optional(),
+
   unit_id: createProductSchema.shape.unit_id.optional(),
+
   name: createProductSchema.shape.name.optional(),
+
   description: createProductSchema.shape.description.optional(),
+
   price: createProductSchema.shape.price.optional(),
-  stock: z.number().min(0, "Stok tidak boleh negatif").optional(),
+
+  stock: z
+    .number()
+    .min(0, "Stok tidak boleh negatif")
+    .optional(),
+
   minimum_order_quantity: createProductSchema.shape.minimum_order_quantity.optional(),
+
   image_url: createProductSchema.shape.image_url.optional(),
+
   is_available: createProductSchema.shape.is_available.optional(),
 });
 
-// update product stock
+// Update product stock
 export const updateProductStockSchema = z.object({
   stock: z
     .number()
     .min(0, "Stok tidak boleh negatif"),
 });
 
-
-// types
+// Types
 export type CreateProductInput = z.infer<
   typeof createProductSchema
 >;
