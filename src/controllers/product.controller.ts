@@ -16,6 +16,9 @@ import {
   deleteProductService,
 } from "../services/product.service.js";
 
+import { categoryExistsService } from "../services/category.service.js";
+import { productUnitExistsService } from "../services/product-units.service.js";
+
 import {
   createProductSchema,
   updateProductSchema,
@@ -160,6 +163,23 @@ export const createProduct = async (
       );
     }
 
+    // Reject unknown category/unit ids up-front so a foreign-key violation
+    // returns a 400 instead of a 500 (and before spending a Cloudinary upload).
+    const { category_id, unit_id } = validation.data;
+
+    const [categoryExists, unitExists] = await Promise.all([
+      categoryExistsService(category_id),
+      productUnitExistsService(unit_id),
+    ]);
+
+    if (!categoryExists) {
+      return sendError(res, 400, "Kategori tidak valid.");
+    }
+
+    if (!unitExists) {
+      return sendError(res, 400, "Satuan tidak valid.");
+    }
+
     let imageUrl;
 
     if (req.file) {
@@ -256,6 +276,19 @@ export const updateProduct = async (
         400,
         validation.error.issues[0]?.message ?? "Data tidak valid"
       );
+    }
+
+    // Reject unknown category/unit ids up-front so a foreign-key violation
+    // returns a 400 instead of a 500 (and before spending a Cloudinary upload).
+    // Undefined means the field is not being updated — skip the check.
+    const { category_id, unit_id } = validation.data;
+
+    if (category_id !== undefined && !(await categoryExistsService(category_id))) {
+      return sendError(res, 400, "Kategori tidak valid.");
+    }
+
+    if (unit_id !== undefined && !(await productUnitExistsService(unit_id))) {
+      return sendError(res, 400, "Satuan tidak valid.");
     }
 
     let imageUrl;
