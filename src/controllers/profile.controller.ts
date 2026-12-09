@@ -8,7 +8,7 @@ import {
 import { updateProfileSchema } from "../validations/profile.validation.js";
 import { sendSuccess, sendError } from "../utils/response.js";
 
-// get profile
+// Get profile
 export const getProfile = async (
   req: Request,
   res: Response,
@@ -27,7 +27,7 @@ export const getProfile = async (
   }
 };
 
-// update profile
+// Update profile
 export const updateProfile = async (
   req: Request,
   res: Response,
@@ -60,7 +60,7 @@ export const updateProfile = async (
   }
 };
 
-// delete profile
+// Delete profile
 export const deleteProfile = async (
   req: Request,
   res: Response,

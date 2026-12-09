@@ -6,7 +6,7 @@ import { authorize } from "../middleware/role.middleware.js";
 
 const router = Router();
 
-// create business information (supplier only)
+// Create business information (supplier only)
 router.post(
   "/",
   authMiddleware,

@@ -6,11 +6,11 @@ import { sendSuccess } from "../utils/response.js";
 
 const router = Router();
 
-// register
+// Register
 router.post("/register",
   register);
 
-// login
+// Login
 router.post("/login",
   login);
 

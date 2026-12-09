@@ -11,7 +11,7 @@ import { authorize } from "../middleware/role.middleware.js";
 
 const router = Router();
 
-// initiate refund for a payment (owner)
+// Initiate refund for a payment (owner)
 router.post(
   "/:paymentId",
   authMiddleware,
@@ -19,14 +19,14 @@ router.post(
   createRefund
 );
 
-// get refund for a payment (owner / supplier terkait)
+// Get refund for a payment (owner / supplier terkait)
 router.get(
   "/:paymentId",
   authMiddleware,
   getRefundByPayment
 );
 
-// refund history (owner)
+// Refund history (owner)
 router.get(
   "/",
   authMiddleware,

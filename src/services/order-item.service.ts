@@ -7,7 +7,6 @@ import type {
   UpdateOrderItemInput,
 } from "../validations/order-item.validation.js";
 
-// calculate order total
 const updateOrderTotal = async (client: PoolClient, orderId: string) => {
   await client.query(
     `
@@ -23,7 +22,7 @@ const updateOrderTotal = async (client: PoolClient, orderId: string) => {
   );
 };
 
-// get all order items
+// Get all order items
 export const getOrderItemsService = async (
   orderId: string,
   userId: string,
@@ -50,7 +49,7 @@ export const getOrderItemsService = async (
   return result.rows;
 };
 
-// create order items
+// Create order items
 export const createOrderItemsService = async (
   orderId: string,
   buyerId: string,
@@ -61,7 +60,7 @@ export const createOrderItemsService = async (
   try {
     await client.query("BEGIN");
 
-    // check order belongs to buyer and is pending
+    // Verify the order belongs to the buyer and is pending.
     const orderResult = await client.query(
       `
       SELECT id
@@ -73,7 +72,7 @@ export const createOrderItemsService = async (
     );
 
     if (!orderResult.rows[0]) {
-      // Distinguish: order not found vs order not pending
+      // Distinguish not-found from not-pending.
       const orderCheck = await client.query(
         `SELECT status FROM orders WHERE id = $1`,
         [orderId]
@@ -84,7 +83,7 @@ export const createOrderItemsService = async (
       throw new Error("Pesanan tidak dapat diubah karena status bukan pending.");
     }
 
-    // insert order items
+    // Insert order items
     const result = await client.query(
       `
       INSERT INTO order_items (
@@ -132,7 +131,7 @@ export const createOrderItemsService = async (
   }
 };
 
-// update order item quantity
+// Update order item quantity
 export const updateOrderItemService = async (
   orderItemId: string,
   buyerId: string,
@@ -179,7 +178,7 @@ export const updateOrderItemService = async (
   }
 };
 
-// delete order item
+// Delete order item
 export const deleteOrderItemService = async (
   orderItemId: string,
   buyerId: string

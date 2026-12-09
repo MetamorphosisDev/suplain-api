@@ -2,8 +2,8 @@
 import { pool } from "../config/db.js";
 import type { UpdateProfileInput } from "../validations/profile.validation.js";
 
-// note: profile is private
-// get profile by id
+// Profile is private to its owner.
+// Get profile by id
 export const getProfileService = async (userId: string) => {
   const result = await pool.query(
     `SELECT
@@ -18,7 +18,7 @@ export const getProfileService = async (userId: string) => {
   return result.rows[0] || null;
 };
 
-// update profile
+// Update profile
 export const updateProfileService = async (
   userId: string,
   data: UpdateProfileInput
@@ -59,7 +59,7 @@ export const updateProfileService = async (
   return result.rows[0] || null;
 };
 
-// delete profile
+// Delete profile
 export const deleteProfileService = async (userId: string) => {
   const result = await pool.query(
     `DELETE FROM users

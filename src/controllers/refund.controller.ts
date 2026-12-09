@@ -8,7 +8,7 @@ import {
 
 import { sendSuccess, sendError } from "../utils/response.js";
 
-// initiate refund (owner)
+// Initiate refund (owner)
 export const createRefund = async (
   req: Request,
   res: Response,
@@ -52,7 +52,7 @@ export const createRefund = async (
   }
 };
 
-// get refund for a payment (owner / supplier terkait)
+// Get refund for a payment (owner / supplier terkait)
 export const getRefundByPayment = async (
   req: Request,
   res: Response,
@@ -76,7 +76,7 @@ export const getRefundByPayment = async (
   }
 };
 
-// refund history (owner)
+// Refund history (owner)
 export const getMyRefunds = async (
   req: Request,
   res: Response,

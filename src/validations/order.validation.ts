@@ -1,7 +1,7 @@
 
 import { z } from "zod";
 
-// create order
+// Create order
 export const createOrderSchema = z.object({
   supplier_id: z.string().uuid("Pemasok tidak valid"),
 
@@ -22,18 +22,18 @@ export const createOrderSchema = z.object({
     .min(1, "Pesanan minimal memiliki 1 produk"),
 });
 
-// update order status
+// Update order status
 export const updateOrderStatusSchema = z.enum(
   ["confirmed", "rejected", "completed"],
   "Status pesanan tidak valid"
 );
 
-// update order notes
+// Update order notes
 export const updateOrderNotesSchema = z.object({
   notes: z.string().optional(),
 });
 
-// types
+// Types
 export type CreateOrderInput = z.infer<typeof createOrderSchema>;
 
 export type UpdateOrderStatusInput = z.infer<

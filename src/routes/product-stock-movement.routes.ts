@@ -10,7 +10,7 @@ import { authorize } from "../middleware/role.middleware.js";
 
 const router = Router();
 
-// stock movement history (supplier only)
+// Stock movement history (supplier only)
 router.get(
   "/",
   authMiddleware,

@@ -1,7 +1,7 @@
 
 import { z } from "zod";
 
-// create order item
+// Create order item
 export const createOrderItemSchema = z.object({
   product_code: z
     .string()
@@ -18,14 +18,14 @@ export const createOrderItemSchema = z.object({
     ),
 });
 
-// create multiple order items
+// Create multiple order items
 export const createOrderItemsSchema = z.object({
   items: z
     .array(createOrderItemSchema)
     .min(1, "Pesanan minimal harus memiliki 1 produk"),
 });
 
-// update order item quantity
+// Update order item quantity
 export const updateOrderItemSchema = z.object({
   quantity: z
     .number()
@@ -37,7 +37,7 @@ export const updateOrderItemSchema = z.object({
     ),
 });
 
-// types
+// Types
 export type CreateOrderItemInput = z.infer<
   typeof createOrderItemSchema
 >;

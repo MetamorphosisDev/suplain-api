@@ -1,7 +1,7 @@
 
 import { z } from "zod";
 
-// create business profile
+// Create business profile
 export const createBusinessProfileSchema = z.object({
   business_name: z.string()
     .min(1, "Nama usaha wajib diisi")
@@ -44,7 +44,7 @@ export const createBusinessProfileSchema = z.object({
   business_image_url: z.string()
     .optional(),
 
-  // address
+  // Address
   business_address: z.string()
     .min(1, "Alamat usaha wajib diisi"),
 
@@ -70,7 +70,7 @@ export const createBusinessProfileSchema = z.object({
     .max(10, "Kode pos maksimal 10 karakter")
     .optional(),
 
-  // operational information
+  // Operational information
   operating_days: z.string()
     .max(100, "Hari operasional maksimal 100 karakter")
     .optional(),
@@ -83,7 +83,7 @@ export const createBusinessProfileSchema = z.object({
     .regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Format jam tutup harus HH:mm")
     .optional(),
 
-  // bank account
+  // Bank account
   bank_name: z.string()
     .max(50, "Nama bank maksimal 50 karakter")
     .optional(),
@@ -97,11 +97,11 @@ export const createBusinessProfileSchema = z.object({
     .optional(),
 });
 
-// update business profile
+// Update business profile
 export const updateBusinessProfileSchema =
   createBusinessProfileSchema.partial();
 
-// types
+// Types
 export type CreateBusinessProfileInput =
   z.infer<typeof createBusinessProfileSchema>;
 

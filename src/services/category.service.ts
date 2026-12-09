@@ -39,10 +39,9 @@ export const getCategoryByIdService = async (id: string) => {
   return result.rows[0] ?? null;
 };
 
-// Check a category exists (mirrors the products.category_id FK) so callers can
-// return a 400 instead of letting a foreign-key violation surface as a 500.
+// Check a category exists so callers can return a 400 instead of a 500.
 export const categoryExistsService = async (id: number): Promise<boolean> => {
-  // categories.id is BIGINT — guard against values Postgres can't represent.
+  // categories.id is BIGINT; guard against values Postgres can't represent.
   if (!Number.isInteger(id) || id < 1 || !Number.isSafeInteger(id)) {
     return false;
   }

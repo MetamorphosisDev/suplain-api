@@ -2,9 +2,7 @@
 import { pool } from "../config/db.js";
 import type { CreateBusinessProfileInput } from "../validations/bussiness-profile.validation.js";
 
-// Shape of a fully-populated business profile row.
-// All optional fields default to null so the UPDATE statement can
-// safely reference every column without leaking undefined into pg.
+// All optional fields default to null so UPDATE never leaks undefined into pg.
 export type BusinessProfileUpdateInput = {
   business_name: string;
   business_description: string | null;
@@ -31,7 +29,7 @@ export type BusinessProfileUpdateInput = {
   bank_account_holder?: string | null;
 };
 
-// get homepage
+// Get homepage
 export const getHomeBusinessProfilesService = async () => {
   const result = await pool.query(
     `
@@ -68,7 +66,7 @@ export const getMyBusinessProfileService = async (userId: string) => {
   return result.rows[0] || null;
 };
 
-// get all
+// Get all
 export const getAllBusinessProfilesService = async () => {
   const result = await pool.query(
     `
@@ -105,7 +103,7 @@ export const getAllBusinessProfilesService = async () => {
   return result.rows;
 };
 
-// get by id
+// Get by id
 export const getBusinessProfileByIdService = async (
   businessId: string
 ) => {
@@ -122,7 +120,7 @@ export const getBusinessProfileByIdService = async (
   return result.rows[0] || null;
 };
 
-// create
+// Create
 export const createBusinessProfileService = async (
   userId: string,
   data: CreateBusinessProfileInput
@@ -193,7 +191,7 @@ export const createBusinessProfileService = async (
   return result.rows[0] || null;
 };
 
-// update
+// Update
 export const updateBusinessProfileService = async (
   businessId: string,
   userId: string,
@@ -262,7 +260,7 @@ export const updateBusinessProfileService = async (
   return result.rows[0] || null;
 };
 
-// delete
+// Delete
 export const deleteBusinessProfileService = async (
   businessId: string,
   userId: string

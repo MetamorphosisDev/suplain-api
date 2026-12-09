@@ -15,7 +15,7 @@ import {
 
 import { sendSuccess, sendError } from "../utils/response.js";
 
-// get all order items
+// Get all order items
 export const getOrderItems = async (
   req: Request,
   res: Response,
@@ -43,7 +43,7 @@ export const getOrderItems = async (
   }
 };
 
-// create order items
+// Create order items
 export const createOrderItems = async (
   req: Request,
   res: Response,
@@ -92,7 +92,7 @@ export const createOrderItems = async (
   }
 };
 
-// update order item quantity
+// Update order item quantity
 export const updateOrderItem = async (
   req: Request,
   res: Response,
@@ -142,7 +142,7 @@ export const updateOrderItem = async (
   }
 };
 
-// delete order item
+// Delete order item
 export const deleteOrderItem = async (
   req: Request,
   res: Response,

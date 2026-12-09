@@ -8,17 +8,17 @@ import {
 
 const router = Router();
 
-// settings
+// Settings
 
-// get profile
+// Get profile
 router.get("/",
   getProfile);
 
-// update profile
+// Update profile
 router.put("/",
   updateProfile);
 
-// delete account
+// Delete account
 router.delete("/",
   deleteProfile);
 

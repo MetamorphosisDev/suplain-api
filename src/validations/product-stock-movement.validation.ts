@@ -1,13 +1,13 @@
 
 import { z } from "zod";
 
-// stock movement type
+// Stock movement type
 const stockMovementType = z.enum(
   ["initial", "restock", "adjustment", "order", "cancellation"],
   "Jenis perubahan stok tidak valid"
 );
 
-// create stock movement
+// Create stock movement
 export const createStockMovementSchema = z.object({
   product_code: z
     .string()
@@ -34,7 +34,7 @@ export const createStockMovementSchema = z.object({
     .optional(),
 });
 
-// types
+// Types
 export type CreateStockMovementInput = z.infer<
   typeof createStockMovementSchema
 >;

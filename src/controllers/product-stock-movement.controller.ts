@@ -8,7 +8,7 @@ import {
 
 import { sendSuccess } from "../utils/response.js";
 
-// get all stock movements
+// Get all stock movements
 export const getStockMovements = async (
   req: Request,
   res: Response,
@@ -30,7 +30,7 @@ export const getStockMovements = async (
   }
 };
 
-// get stock movements by product
+// Get stock movements by product
 export const getStockMovementsByProduct = async (
   req: Request,
   res: Response,

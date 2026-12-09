@@ -7,10 +7,10 @@ import {
 
 const router = Router();
 
-// get all categories (public)
+// Get all categories (public)
 router.get("/", getAllCategories);
 
-// get category by id (public)
+// Get category by id (public)
 router.get("/:id", getCategoryById);
 
 export default router;

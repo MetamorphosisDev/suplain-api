@@ -7,7 +7,7 @@ import {
 
 import { sendSuccess, sendError } from "../utils/response.js";
 
-// get all my notifications
+// Get all my notifications
 export const getMyNotifications = async (
   req: Request,
   res: Response,
@@ -27,7 +27,7 @@ export const getMyNotifications = async (
   }
 };
 
-// get my notification by id
+// Get my notification by id
 export const getMyNotificationById = async (
   req: Request,
   res: Response,

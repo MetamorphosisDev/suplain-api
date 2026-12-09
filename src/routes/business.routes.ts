@@ -20,19 +20,19 @@ const businessImageFields = uploadImage.fields([
   { name: "business_image", maxCount: 1 },
 ]);
 
-// get home business profiles
+// Get home business profiles
 router.get("/home", getHomeProfile);
 
-// get my business profile (supplier)
+// Get my business profile (supplier)
 router.get("/me", authorize("supplier"), getMyBusinessProfile);
 
-// get all business profiles
+// Get all business profiles
 router.get("/", getAllBusinessProfiles);
 
-// get business profile by id
+// Get business profile by id
 router.get("/:id", getBusinessProfileById);
 
-// create business profile (supplier)
+// Create business profile (supplier)
 router.post(
   "/",
   authorize("supplier"),
@@ -40,7 +40,7 @@ router.post(
   createBusinessProfile
 );
 
-// update business profile (supplier)
+// Update business profile (supplier)
 router.put(
   "/:id",
   authorize("supplier"),
@@ -48,7 +48,7 @@ router.put(
   updateBusinessProfile
 );
 
-// delete business profile (supplier)
+// Delete business profile (supplier)
 router.delete(
   "/:id",
   authorize("supplier"),

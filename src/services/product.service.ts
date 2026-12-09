@@ -5,7 +5,7 @@ import type {
   UpdateProductInput,
 } from "../validations/product.validation.js";
 
-// get all available products (owner)
+// Get all available products
 export const getAllProductService = async () => {
   const { rows } = await pool.query(
     `
@@ -20,7 +20,7 @@ export const getAllProductService = async () => {
   return rows;
 };
 
-// get products by supplier (owner)
+// Get products by supplier
 export const getAllProductByBusinessProfilesOwnerService = async (
   businessId: string
 ) => {
@@ -39,7 +39,7 @@ export const getAllProductByBusinessProfilesOwnerService = async (
   return rows;
 };
 
-// get product by id
+// Get product by ID
 export const getProductByIdService = async (code: string) => {
   const { rows } = await pool.query(
     `
@@ -55,7 +55,7 @@ export const getProductByIdService = async (code: string) => {
   return rows[0] ?? null;
 };
 
-// get products by category
+// Get products by category
 export const getProductByCategoryService = async (categoryId: string) => {
   const { rows } = await pool.query(
     `
@@ -72,7 +72,7 @@ export const getProductByCategoryService = async (categoryId: string) => {
   return rows;
 };
 
-// get all supplier products
+// Get all products of the current supplier
 export const getAllProductByBusinessProfilesSupplierService = async (
   businessId: string
 ) => {
@@ -90,7 +90,7 @@ export const getAllProductByBusinessProfilesSupplierService = async (
   return rows;
 };
 
-// create product
+// Create product
 export const createProductService = async (
   supplierId: string,
   userId: string,
@@ -122,7 +122,7 @@ export const createProductService = async (
 
   const product = rows[0];
 
-  // save initial stock history
+  // Save initial stock history when starting with non-zero stock.
   if (Number(product.stock) > 0) {
     await pool.query(
       `
@@ -146,14 +146,13 @@ export const createProductService = async (
   return product;
 };
 
-// update product
+// Update product
 export const updateProductService = async (
   code: string,
   supplierId: string,
   userId: string,
   data: UpdateProductInput
 ) => {
-  // get current product stock
   const productResult = await pool.query(
     `
     SELECT stock
@@ -172,7 +171,6 @@ export const updateProductService = async (
   const stockBefore = Number(productResult.rows[0].stock);
   const stockAfter = data.stock ?? stockBefore;
 
-  // update product data
   const { rows } = await pool.query(
     `
     UPDATE products
@@ -207,7 +205,7 @@ export const updateProductService = async (
     ]
   );
 
-  // save stock history only when stock changes
+  // Save stock history only when the stock value changes.
   if (stockBefore !== stockAfter) {
     await pool.query(
       `
@@ -231,7 +229,7 @@ export const updateProductService = async (
   return rows[0] ?? null;
 };
 
-// update product stock
+// Update product stock
 export const updateProductStockService = async (
   code: string,
   supplierId: string,
@@ -241,7 +239,7 @@ export const updateProductStockService = async (
   return updateProductService(code, supplierId, userId, { stock });
 };
 
-// delete product
+// Delete product (soft delete)
 export const deleteProductService = async (
   code: string,
   supplierId: string

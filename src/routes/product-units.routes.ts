@@ -7,10 +7,10 @@ import {
 
 const router = Router();
 
-// get all product units (public)
+// Get all product units (public)
 router.get("/", getAllProductUnits);
 
-// get product unit by id (public)
+// Get product unit by id (public)
 router.get("/:id", getProductUnitsById);
 
 export default router;

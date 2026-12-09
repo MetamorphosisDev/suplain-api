@@ -4,7 +4,7 @@ import { z } from "zod";
 const userRoleSchema = z.enum(["owner", "supplier"]);
 const genderSchema = z.enum(["pria", "wanita", "rahasia"]).default('rahasia');
 
-// login
+// Login
 export const loginSchema = z.object({
 
   email: z
@@ -21,7 +21,7 @@ export const loginSchema = z.object({
     .min(1, "Password wajib diisi"),
 });
 
-// register
+// Register
 export const registerSchema = z.object({
   name: z
     .string()
@@ -46,6 +46,6 @@ export const registerSchema = z.object({
 
 
 
-// types
+// Types
 export type LoginInput = z.infer<typeof loginSchema>;
 export type RegisterInput = z.infer<typeof registerSchema>;

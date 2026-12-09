@@ -1,7 +1,7 @@
 
 import { pool } from "../config/db.js";
 
-// get all stock movements
+// Get all stock movements
 export const getStockMovementsService = async (supplierId: string) => {
   const { rows } = await pool.query(
     `
@@ -19,7 +19,7 @@ export const getStockMovementsService = async (supplierId: string) => {
   return rows;
 };
 
-// get stock movements by product
+// Get stock movements by product
 export const getStockMovementsByProductService = async (
   productCode: string,
   supplierId: string

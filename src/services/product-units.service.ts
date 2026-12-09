@@ -31,13 +31,11 @@ export const getProductUnitsByIdService = async (id: string) => {
   return result.rows[0] ?? null;
 }
 
-// Check a unit exists (mirrors the products.unit_id FK) so callers can return
-// a 400 instead of letting a foreign-key violation surface as a 500.
+// Check a unit exists so callers can return a 400 instead of a 500.
 export const productUnitExistsService = async (
   id: number
 ): Promise<boolean> => {
-  // product_units.id is smallint (max 32767) — an out-of-range id would make
-  // Postgres throw instead of returning no rows.
+  // product_units.id is smallint (max 32767); out-of-range ids make Postgres throw.
   if (!Number.isInteger(id) || id < 1 || id > 32767) {
     return false;
   }
