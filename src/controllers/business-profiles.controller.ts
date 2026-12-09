@@ -17,7 +17,7 @@ import { createBusinessProfileSchema, updateBusinessProfileSchema } from "../val
 import { uploadImage } from "../utils/cloudinary-upload.js";
 import { sendSuccess, sendError } from "../utils/response.js";
 
-// get homepage
+// Get homepage business profiles
 export const getHomeProfile = async (
   _req: Request,
   res: Response,
@@ -32,7 +32,7 @@ export const getHomeProfile = async (
   }
 };
 
-// get my business profile
+// Get my business profile
 export const getMyBusinessProfile = async (
   req: Request,
   res: Response,
@@ -56,7 +56,7 @@ export const getMyBusinessProfile = async (
   }
 };
 
-// get all
+// Get all business profiles
 export const getAllBusinessProfiles = async (
   _req: Request,
   res: Response,
@@ -76,7 +76,7 @@ export const getAllBusinessProfiles = async (
   }
 };
 
-// get by id
+// Get business profile by ID
 export const getBusinessProfileById = async (
   req: Request,
   res: Response,
@@ -101,7 +101,7 @@ export const getBusinessProfileById = async (
   }
 };
 
-// create
+// Create business profile
 export const createBusinessProfile = async (
   req: Request,
   res: Response,
@@ -123,13 +123,32 @@ export const createBusinessProfile = async (
       business_image?: Express.Multer.File[];
     };
 
-    const business_logo_url = files?.business_logo?.[0]
-      ? await uploadImage(files.business_logo[0], "suplain/logos")
-      : undefined;
+    let business_logo_url: string | undefined;
+    let business_image_url: string | undefined;
 
-    const business_image_url = files?.business_image?.[0]
-      ? await uploadImage(files.business_image[0], "suplain/images")
-      : undefined;
+    if (files?.business_logo?.[0]) {
+      try {
+        business_logo_url = await uploadImage(files.business_logo[0], "suplain/logos");
+      } catch (uploadError) {
+        return sendError(
+          res,
+          400,
+          (uploadError as Error).message ?? "Upload logo gagal."
+        );
+      }
+    }
+
+    if (files?.business_image?.[0]) {
+      try {
+        business_image_url = await uploadImage(files.business_image[0], "suplain/images");
+      } catch (uploadError) {
+        return sendError(
+          res,
+          400,
+          (uploadError as Error).message ?? "Upload gambar usaha gagal."
+        );
+      }
+    }
 
     const result = await createBusinessProfileService(req.user!.id, {
       ...validation.data,
@@ -148,7 +167,7 @@ export const createBusinessProfile = async (
 };
 
 
-// update
+// Update business profile
 export const updateBusinessProfile = async (
   req: Request,
   res: Response,
@@ -190,8 +209,7 @@ export const updateBusinessProfile = async (
       ? await uploadImage(files.business_image[0], "suplain/images")
       : existingProfile.business_image_url;
 
-    // Gabungkan data lama dengan data baru.
-    // Field yang tidak dikirim akan tetap menggunakan data lama.
+    // Merge old and new data; fields not in the request keep their existing values.
     const updateData: BusinessProfileUpdateInput = {
       business_name: validation.data.business_name ?? existingProfile.business_name,
       business_description:
@@ -258,7 +276,7 @@ export const updateBusinessProfile = async (
 };
 
 
-// delete
+// Delete business profile
 export const deleteBusinessProfile = async (
   req: Request,
   res: Response,

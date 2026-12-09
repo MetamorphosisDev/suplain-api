@@ -17,7 +17,7 @@ import {
 import { sendSuccess, sendError } from "../utils/response.js";
 
 
-// get all orders
+// Get all orders
 export const getOrders = async (
   req: Request,
   res: Response,
@@ -37,7 +37,7 @@ export const getOrders = async (
   }
 };
 
-// get order by id
+// Get order by ID
 export const getOrderById = async (
   req: Request,
   res: Response,
@@ -64,7 +64,7 @@ export const getOrderById = async (
   }
 };
 
-// create order by owner
+// Create order by owner
 export const createOrder = async (
   req: Request,
   res: Response,
@@ -101,7 +101,7 @@ export const createOrder = async (
   }
 };
 
-// update order status by supplier
+// Update order status by supplier
 export const updateOrderStatus = async (
   req: Request,
   res: Response,
@@ -112,6 +112,22 @@ export const updateOrderStatus = async (
 
     if (typeof orderId !== "string" || !/^\d+$/.test(orderId)) {
       return sendError(res, 400, "ID pesanan tidak valid.");
+    }
+
+    // Body must be an object { status: string }; Express 5 strict mode sets req.body to undefined for JSON primitives.
+    if (req.body === undefined || req.body === null || typeof req.body !== "object") {
+      return sendError(
+        res,
+        400,
+        "Body harus berupa objek JSON dengan field 'status'. Contoh: {\"status\": \"confirmed\"}"
+      );
+    }
+    if (req.body.status === undefined) {
+      return sendError(
+        res,
+        400,
+        "Field 'status' wajib diisi dengan nilai: confirmed, rejected, atau completed."
+      );
     }
 
     const validation = updateOrderStatusSchema.safeParse(req.body.status);
@@ -132,6 +148,15 @@ export const updateOrderStatus = async (
       validation.data
     );
 
+    // 409 for illegal transitions (order exists, but status cannot change).
+    if (order === "invalid-transition") {
+      return sendError(
+        res,
+        409,
+        "Status pesanan tidak dapat diubah ke status ini."
+      );
+    }
+
     if (!order) {
       return sendError(
         res,
@@ -146,7 +171,7 @@ export const updateOrderStatus = async (
   }
 };
 
-// update order notes by owner
+// Update order notes by owner
 export const updateOrderNotes = async (
   req: Request,
   res: Response,
@@ -191,7 +216,7 @@ export const updateOrderNotes = async (
   }
 };
 
-// cancel order by owner
+// Cancel order by owner
 export const cancelOrder = async (
   req: Request,
   res: Response,

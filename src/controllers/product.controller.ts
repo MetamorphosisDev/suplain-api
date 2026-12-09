@@ -34,7 +34,7 @@ const parseBoolean = (value: unknown): boolean | undefined => {
   return undefined;
 };
 
-// get all products
+// Get all products
 export const getAllProduct = async (
   _req: Request,
   res: Response,
@@ -49,7 +49,7 @@ export const getAllProduct = async (
   }
 };
 
-// get product by id
+// Get product by ID
 export const getProductById = async (
   req: Request,
   res: Response,
@@ -70,7 +70,7 @@ export const getProductById = async (
   }
 };
 
-// get products by category
+// Get products by category
 export const getProductByCategory = async (
   req: Request,
   res: Response,
@@ -92,7 +92,10 @@ export const getProductByCategory = async (
   }
 };
 
-// get products by supplier (owner)
+// UUID validation for supplier_id (DB column is UUID type).
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+// Get products by supplier (owner)
 export const getProductsBySupplier = async (
   req: Request,
   res: Response,
@@ -100,6 +103,11 @@ export const getProductsBySupplier = async (
 ) => {
   try {
     const supplierId = String(req.params.supplierId);
+
+    // Reject non-UUID input early to avoid Postgres error 22P02.
+    if (!UUID_REGEX.test(supplierId)) {
+      return sendError(res, 400, "ID supplier tidak valid.");
+    }
 
     const products =
       await getAllProductByBusinessProfilesOwnerService(supplierId);
@@ -115,7 +123,7 @@ export const getProductsBySupplier = async (
   }
 };
 
-// get my products (supplier)
+// Get my products (supplier)
 export const getMyProducts = async (
   req: Request,
   res: Response,
@@ -133,7 +141,7 @@ export const getMyProducts = async (
   }
 };
 
-// create product
+// Create product
 export const createProduct = async (
   req: Request,
   res: Response,
@@ -163,8 +171,7 @@ export const createProduct = async (
       );
     }
 
-    // Reject unknown category/unit ids up-front so a foreign-key violation
-    // returns a 400 instead of a 500 (and before spending a Cloudinary upload).
+    // Reject unknown FK ids early so a 400 is returned instead of 500.
     const { category_id, unit_id } = validation.data;
 
     const [categoryExists, unitExists] = await Promise.all([
@@ -221,7 +228,7 @@ export const createProduct = async (
   }
 };
 
-// update product
+// Update product
 export const updateProduct = async (
   req: Request,
   res: Response,
@@ -278,9 +285,7 @@ export const updateProduct = async (
       );
     }
 
-    // Reject unknown category/unit ids up-front so a foreign-key violation
-    // returns a 400 instead of a 500 (and before spending a Cloudinary upload).
-    // Undefined means the field is not being updated — skip the check.
+    // Reject unknown FK ids early; undefined means the field is not being updated.
     const { category_id, unit_id } = validation.data;
 
     if (category_id !== undefined && !(await categoryExistsService(category_id))) {
@@ -331,7 +336,7 @@ export const updateProduct = async (
   }
 };
 
-// update product stock
+// Update product stock
 export const updateProductStock = async (
   req: Request,
   res: Response,
@@ -374,7 +379,7 @@ export const updateProductStock = async (
   }
 };
 
-// delete product
+// Delete product (soft delete)
 export const deleteProduct = async (
   req: Request,
   res: Response,

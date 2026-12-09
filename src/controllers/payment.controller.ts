@@ -12,7 +12,7 @@ import {
 import { paymentOrderIdSchema } from "../validations/payment.validation.js";
 import { sendSuccess, sendError } from "../utils/response.js";
 
-// create payment
+// Create payment
 export const createPayment = async (
   req: Request,
   res: Response,
@@ -40,7 +40,9 @@ export const createPayment = async (
       msg.includes("belum dikonfirmasi") ||
       msg.includes("sudah dibayar") ||
       msg.includes("sudah diproses") ||
-      msg.includes("Nominal")
+      msg.includes("Nominal") ||
+      msg.includes("Pesanan sudah") ||
+      msg.includes("tidak dapat dibayar")
     ) {
       return sendError(res, 400, msg);
     }
@@ -48,7 +50,7 @@ export const createPayment = async (
   }
 };
 
-// get payment
+// Get payment by order
 export const getPaymentByOrder = async (
   req: Request,
   res: Response,
@@ -77,7 +79,7 @@ export const getPaymentByOrder = async (
 };
 
 
-// Force a fresh server-to-server status check with Midtrans.
+// Check payment status with Midtrans (server-to-server).
 export const checkPaymentStatus = async (
   req: Request,
   res: Response,
@@ -105,7 +107,7 @@ export const checkPaymentStatus = async (
   }
 };
 
-// payment history (owner)
+// Payment history (owner)
 export const getPaymentsHistory = async (
   req: Request,
   res: Response,
@@ -120,7 +122,7 @@ export const getPaymentsHistory = async (
   }
 };
 
-// available payment methods
+// Available payment methods
 export const getPaymentMethods = async (
   _req: Request,
   res: Response,
@@ -140,7 +142,7 @@ export const getPaymentMethods = async (
   }
 };
 
-// midtrans notification
+// Midtrans notification
 export const midtransNotification = async (
   req: Request,
   res: Response,

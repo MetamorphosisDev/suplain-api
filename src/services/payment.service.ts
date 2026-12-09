@@ -30,8 +30,7 @@ export const SUPPORTED_PAYMENT_IDS = SUPPORTED_PAYMENT_METHODS.map(
   (m) => m.id
 );
 
-// Create a Snap transaction. Payment methods are selected by the customer
-// inside Midtrans Snap, not by a separate Suplain payment-method screen.
+// Create a Snap transaction; the customer picks the payment method inside Midtrans Snap.
 export const createPaymentService = async (
   orderId: number,
   buyerId: string,
@@ -44,7 +43,17 @@ export const createPaymentService = async (
   const data = order.rows[0];
   if (!data) throw new Error("Pesanan tidak ditemukan.");
   if (data.status !== "confirmed") {
-    throw new Error("Pesanan belum dikonfirmasi supplier.");
+    // Only confirmed orders can be paid; give a specific message per status.
+    const statusLabel: Record<string, string> = {
+      pending: "Pesanan masih pending, belum dikonfirmasi supplier.",
+      rejected: "Pesanan ditolak supplier, tidak dapat dibayar.",
+      completed: "Pesanan sudah selesai, tidak dapat dibayar.",
+      cancelled: "Pesanan dibatalkan, tidak dapat dibayar.",
+    };
+    throw new Error(
+      statusLabel[data.status] ??
+        "Pesanan belum dikonfirmasi supplier dan tidak dapat dibayar."
+    );
   }
 
   const amount = Number(data.total_price);
@@ -62,10 +71,7 @@ export const createPaymentService = async (
     throw new Error("Pesanan sudah dibayar.");
   }
 
-  // Reconcile before reusing a pending checkout. This catches a successful
-  // transaction even if its webhook has not arrived yet, and permits a fresh
-  // Snap transaction only after Midtrans confirms the previous one expired
-  // or was rejected.
+  // Reuse a pending Snap checkout if Midtrans hasn't reported paid yet.
   if (existing?.payment_status === "pending") {
     const latestPayment = await checkPaymentStatusService(orderId, buyerId);
     if (latestPayment?.payment_status === "paid") {
@@ -117,7 +123,7 @@ export const createPaymentService = async (
   return result.rows[0];
 };
 
-// get payment
+// Get payment
 
 export const getPaymentByOrderService = async (
   orderId: number,
@@ -141,7 +147,7 @@ export const getPaymentByOrderService = async (
   return result.rows[0];
 };
 
-// payment history (owner)
+// Payment history (owner)
 
 export const getPaymentsHistoryService = async (buyerId: string) => {
   const result = await pool.query(
@@ -168,7 +174,7 @@ export const getPaymentsHistoryService = async (buyerId: string) => {
   return result.rows;
 };
 
-// available payment methods
+// Available payment methods
 
 export const getPaymentMethodsService = () => {
   return SUPPORTED_PAYMENT_METHODS;
@@ -190,8 +196,7 @@ const mapMidtransStatus = (payload: MidtransStatusPayload): string | null => {
   const fraudStatus = String(payload.fraud_status ?? "").toLowerCase();
   const statusCode = String(payload.status_code ?? "");
 
-  // Midtrans documents status_code=200 and (when supplied) fraud_status=accept
-  // as the success conditions. Some lower-risk methods omit fraud_status.
+  // Treat success as verified only when status_code is "200" and, if fraud_status is supplied, it is "accept" (some methods omit fraud_status).
   const successIsVerified =
     statusCode === "200" &&
     (!fraudStatus || fraudStatus === "accept");
@@ -223,8 +228,7 @@ const applyVerifiedMidtransStatus = async (payload: MidtransStatusPayload) => {
     return { updated: false, ignored: true, status: String(payload.transaction_status ?? "unknown") };
   }
 
-  // Apply the state transition atomically. A paid transaction can never
-  // regress when an older pending/failed notification arrives later.
+  // Atomic transition: a paid transaction never regresses when an older pending/failed notification arrives later.
   const result = await pool.query(
     `
     WITH current_payment AS (
@@ -289,8 +293,7 @@ const applyVerifiedMidtransStatus = async (payload: MidtransStatusPayload) => {
   return payment;
 };
 
-// Called by Flutter's explicit "Periksa Status" action. Midtrans is the
-// source of truth; webhook remains the asynchronous fallback/primary update.
+// Check payment status on demand; the webhook is the primary update path.
 export const checkPaymentStatusService = async (orderId: number, userId: string) => {
   const paymentResult = await pool.query(
     `
@@ -319,8 +322,7 @@ export const checkPaymentStatusService = async (orderId: number, userId: string)
     }
     await applyVerifiedMidtransStatus(status as MidtransStatusPayload);
   } catch (error) {
-    // Snap may return 404 until the customer has selected a payment method.
-    // This is a legitimate pending state, not a reason to mark payment failed.
+    // A 404 from Midtrans means the customer hasn't picked a payment method yet — a legitimate pending state, not a failure.
     const statusCode = (error as { httpStatusCode?: number })?.httpStatusCode;
     if (statusCode !== 404) throw error;
   }

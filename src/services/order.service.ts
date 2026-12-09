@@ -9,7 +9,6 @@ import type {
   UpdateOrderStatusInput,
 } from "../validations/order.validation.js";
 
-// Interface for order items with product stock info
 interface OrderItemForStockCheck {
   product_code: string;
   product_name: string;
@@ -17,7 +16,7 @@ interface OrderItemForStockCheck {
   stock: number;
 }
 
-// get all orders by buyer
+// Get all orders by buyer
 export const getOrdersByBuyerService = async (buyerId: string) => {
   const result = await pool.query(
     `
@@ -42,7 +41,7 @@ export const getOrdersByBuyerService = async (buyerId: string) => {
   return result.rows;
 };
 
-// get all orders by supplier
+// Get all orders by supplier
 export const getOrdersBySupplierService = async (supplierId: string) => {
   const result = await pool.query(
     `
@@ -67,7 +66,7 @@ export const getOrdersBySupplierService = async (supplierId: string) => {
   return result.rows;
 };
 
-// get order by id
+// Get order by ID
 export const getOrderByIdService = async (
   orderId: string,
   userId: string,
@@ -99,17 +98,17 @@ export const getOrderByIdService = async (
   return result.rows[0] ?? null;
 };
 
-// create order with items
+// Create order with items
 export const createOrderService = async (
   buyerId: string,
   data: CreateOrderInput
 ) => {
-  // Prevent self-order
+  // Prevent self-order.
   if (buyerId === data.supplier_id) {
     throw new Error("Tidak dapat memesan dari akun Anda sendiri.");
   }
 
-  // Verify supplier exists and has supplier role
+  // Verify the supplier exists and has the supplier role.
   const supplierResult = await pool.query(
     `SELECT id, role FROM users WHERE id = $1`,
     [data.supplier_id]
@@ -129,7 +128,6 @@ export const createOrderService = async (
     await client.query("BEGIN");
     transactionStarted = true;
 
-    // create order
     const orderResult = await client.query(
       `
       INSERT INTO orders (
@@ -146,7 +144,7 @@ export const createOrderService = async (
 
     const order = orderResult.rows[0];
 
-    // insert order items (only active, available products)
+    // Insert order items; only active, available products with quantity above minimum.
     const itemsResult = await client.query(
       `
       INSERT INTO order_items (
@@ -180,14 +178,13 @@ export const createOrderService = async (
       [order.id, JSON.stringify(data.items)]
     );
 
-    // validate inserted items
+    // Item count mismatch means a product was unavailable or below minimum order.
     if (itemsResult.rows.length !== data.items.length) {
       throw new Error(
         "Satu atau lebih produk tidak tersedia atau jumlah di bawah minimum."
       );
     }
 
-    // calculate order total
     const totalResult = await client.query(
       `
       UPDATE orders
@@ -207,7 +204,7 @@ export const createOrderService = async (
     await client.query("COMMIT");
     transactionStarted = false;
 
-    // notify supplier after successful transaction
+    // Notify the supplier outside the transaction (best-effort).
     try {
       await createNotificationService(
         String(order.supplier_id),
@@ -235,15 +232,17 @@ export const createOrderService = async (
   }
 };
 
-// update order status by supplier
+// Update order status by supplier.
+// Returns the updated order, null (not found / wrong supplier), or
+// "invalid-transition" (illegal status transition → 409).
 export const updateOrderStatusService = async (
   orderId: string,
   supplierId: string,
   status: UpdateOrderStatusInput
-) => {
+): Promise<Record<string, unknown> | null | "invalid-transition"> => {
   const client = await pool.connect();
 
-  // cast orderid to number since orders.id is bigint
+  // orders.id is bigint; cast to number for the query.
   const orderIdNum = parseInt(orderId, 10);
   if (isNaN(orderIdNum)) {
     throw new Error("Invalid order ID");
@@ -254,7 +253,7 @@ export const updateOrderStatusService = async (
   try {
     await client.query("BEGIN");
 
-    // get current order with row lock
+    // Row-lock the order to serialize concurrent status updates.
     const currentResult = await client.query(
       `
       SELECT id, buyer_id, status, order_number
@@ -275,7 +274,6 @@ export const updateOrderStatusService = async (
 
     const previousStatus = currentOrder.status;
 
-    // validate status transition
     const isValidTransition =
       (previousStatus === "pending" &&
         (status === "confirmed" || status === "rejected")) ||
@@ -283,12 +281,11 @@ export const updateOrderStatusService = async (
 
     if (!isValidTransition) {
       await client.query("ROLLBACK");
-      return null;
+      return "invalid-transition";
     }
 
-    // If confirming a pending order, deduct stock
+    // Confirming a pending order deducts stock and records the movement.
     if (previousStatus === "pending" && status === "confirmed") {
-      // fetch order items with current product stock
       const itemsResult = await client.query<OrderItemForStockCheck>(
         `
         SELECT
@@ -313,18 +310,16 @@ export const updateOrderStatusService = async (
         throw new Error("Tidak ada item pesanan yang valid.");
       }
 
-      // Verify all order items belong to the supplier
+      // The JOIN should filter to this supplier's products; guard against the mismatch.
       if (items.length !== itemsResult.rowCount) {
-        // This shouldn't happen with the JOIN, but double-check
         await client.query("ROLLBACK");
         throw new Error("Satu atau lebih produk tidak tersedia.");
       }
 
-      // Deduct stock for each item and record stock movement
       for (const item of items) {
         const quantity = Number(item.quantity);
 
-        // Conditional update: only deduct if sufficient stock
+        // Only deduct when sufficient stock remains.
         const stockUpdateResult = await client.query(
           `
           UPDATE products
@@ -350,7 +345,6 @@ export const updateOrderStatusService = async (
 
         const { stock_before, stock_after } = stockUpdateResult.rows[0];
 
-        // Record stock movement
         await client.query(
           `
           INSERT INTO product_stock_movements (
@@ -368,7 +362,7 @@ export const updateOrderStatusService = async (
           [
             item.product_code,
             "order",
-            -quantity, // negative for OUT movement
+            -quantity, // OUT movement is negative
             Number(stock_before),
             Number(stock_after),
             orderIdNum,
@@ -379,7 +373,6 @@ export const updateOrderStatusService = async (
       }
     }
 
-    // update order status
     const result = await client.query(
       `
       UPDATE orders
@@ -397,7 +390,6 @@ export const updateOrderStatusService = async (
 
     updatedOrder = result.rows[0];
 
-    // save status history
     await client.query(
       `
       INSERT INTO order_status_histories (
@@ -421,7 +413,6 @@ export const updateOrderStatusService = async (
 
   if (!updatedOrder) return null;
 
-  // notification messages
   const notifications: Record<
     UpdateOrderStatusInput,
     {
@@ -449,7 +440,6 @@ export const updateOrderStatusService = async (
 
   const notification = notifications[status];
 
-  // notify buyer
   try {
     await createNotificationService(
       String(updatedOrder.buyer_id),
@@ -465,7 +455,7 @@ export const updateOrderStatusService = async (
   return updatedOrder;
 };
 
-// update order notes by buyer
+// Update order notes by buyer
 export const updateOrderNotesService = async (
   orderId: string,
   buyerId: string,
@@ -486,7 +476,7 @@ export const updateOrderNotesService = async (
   return result.rows[0] ?? null;
 };
 
-// cancel order by buyer
+// Cancel order by buyer
 export const cancelOrderService = async (
   orderId: string,
   buyerId: string
@@ -509,14 +499,14 @@ export const cancelOrderService = async (
 
   if (!order) return null;
 
-  // record status history
+  // Record status history
   await createOrderStatusHistoryService(buyerId, {
     order_id: Number(order.id),
     previous_status: "pending",
     new_status: "cancelled",
   });
 
-  // notify supplier
+  // Notify supplier
   try {
     await createNotificationService(
       String(order.supplier_id),
