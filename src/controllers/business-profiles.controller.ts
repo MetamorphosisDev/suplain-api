@@ -8,7 +8,8 @@ import {
   createBusinessProfileService,
   updateBusinessProfileService,
   deleteBusinessProfileService,
-  getMyBusinessProfileService
+  getMyBusinessProfileService,
+  getBusinessProfileBySupplierService
 } from "../services/business-profiles.service.js";
 import type { BusinessProfileUpdateInput } from "../services/business-profiles.service.js";
 
@@ -51,6 +52,35 @@ export const getMyBusinessProfile = async (
       "Berhasil mengambil profil usaha.",
       result
     );
+  } catch (error) {
+    next(error);
+  }
+};
+
+// UUID validation for supplier id (users.id is UUID type).
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+// Get store profile by supplier user id (for store pages)
+export const getBusinessProfileBySupplier = async (
+  req: Request,
+  res: Response,
+  next: NextFunction
+) => {
+  try {
+    const supplierId = String(req.params.supplierId);
+
+    // Reject non-UUID input early to avoid Postgres error 22P02.
+    if (!UUID_REGEX.test(supplierId)) {
+      return sendError(res, 400, "ID supplier tidak valid.");
+    }
+
+    const result = await getBusinessProfileBySupplierService(supplierId);
+
+    if (!result) {
+      return sendError(res, 404, "Profil usaha tidak ditemukan.");
+    }
+
+    return sendSuccess(res, 200, "Berhasil mengambil profil usaha.", result);
   } catch (error) {
     next(error);
   }

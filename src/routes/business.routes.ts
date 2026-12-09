@@ -5,6 +5,7 @@ import {
   getMyBusinessProfile,
   getAllBusinessProfiles,
   getBusinessProfileById,
+  getBusinessProfileBySupplier,
   createBusinessProfile,
   updateBusinessProfile,
   deleteBusinessProfile,
@@ -28,6 +29,9 @@ router.get("/me", authorize("supplier"), getMyBusinessProfile);
 
 // Get all business profiles
 router.get("/", getAllBusinessProfiles);
+
+// Get store profile by supplier user id (must precede /:id)
+router.get("/supplier/:supplierId", getBusinessProfileBySupplier);
 
 // Get business profile by id
 router.get("/:id", getBusinessProfileById);

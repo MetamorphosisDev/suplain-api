@@ -66,6 +66,46 @@ export const getMyBusinessProfileService = async (userId: string) => {
   return result.rows[0] || null;
 };
 
+// Store-safe profile for a supplier user id (bank fields are never selected).
+export const getBusinessProfileBySupplierService = async (
+  supplierId: string
+) => {
+  const result = await pool.query(
+    `
+    SELECT
+      id,
+      business_name,
+      business_description,
+      business_category,
+      established_date,
+      business_email,
+      business_phone,
+      alternative_phone,
+      socialmedia_url,
+      website_url,
+      business_logo_url,
+      business_image_url,
+      business_address,
+      village,
+      district,
+      city,
+      province,
+      postal_code,
+      operating_days,
+      opening_time,
+      closing_time,
+      is_verified
+    FROM business_profiles
+    WHERE user_id = $1
+      AND is_active = TRUE
+    LIMIT 1
+    `,
+    [supplierId]
+  );
+
+  return result.rows[0] || null;
+};
+
 // Get all
 export const getAllBusinessProfilesService = async () => {
   const result = await pool.query(
