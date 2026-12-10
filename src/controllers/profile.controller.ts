@@ -18,10 +18,10 @@ export const getProfile = async (
     const profile = await getProfileService(req.user!.id);
 
     if (!profile) {
-      return sendError(res, 404, "Profil tidak ditemukan.");
+      return sendError(res, 404, "Profile not found.");
     }
 
-    return sendSuccess(res, 200, "Berhasil mengambil profil.", profile);
+    return sendSuccess(res, 200, "Profile loaded successfully.", profile);
   } catch (error) {
     next(error);
   }
@@ -40,7 +40,7 @@ export const updateProfile = async (
       return sendError(
         res,
         400,
-        "Validasi gagal.",
+        "Validation failed.",
         validation.error.flatten().fieldErrors
       );
     }
@@ -51,11 +51,14 @@ export const updateProfile = async (
     );
 
     if (!profile) {
-      return sendError(res, 404, "Profil tidak ditemukan.");
+      return sendError(res, 404, "Profile not found.");
     }
 
-    return sendSuccess(res, 200, "Berhasil memperbarui profil.", profile);
+    return sendSuccess(res, 200, "Profile updated successfully.", profile);
   } catch (error) {
+    if ((error as { code?: string }).code === "23505") {
+      return sendError(res, 409, "This email address is already in use.");
+    }
     next(error);
   }
 };
@@ -70,10 +73,10 @@ export const deleteProfile = async (
     const profile = await deleteProfileService(req.user!.id);
 
     if (!profile) {
-      return sendError(res, 404, "Profil tidak ditemukan.");
+      return sendError(res, 404, "Profile not found.");
     }
 
-    return sendSuccess(res, 200, "Berhasil menghapus akun.", profile);
+    return sendSuccess(res, 200, "Account deleted successfully.", profile);
   } catch (error) {
     next(error);
   }

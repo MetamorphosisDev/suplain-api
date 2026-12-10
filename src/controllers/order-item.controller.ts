@@ -25,7 +25,7 @@ export const getOrderItems = async (
     const orderId = req.params.id;
 
     if (typeof orderId !== "string" || !/^\d+$/.test(orderId)) {
-      return sendError(res, 400, "ID pesanan tidak valid.");
+      return sendError(res, 400, "Invalid order ID.");
     }
 
     const { id, role } = req.user!;
@@ -35,7 +35,7 @@ export const getOrderItems = async (
     return sendSuccess(
       res,
       200,
-      "Berhasil mengambil detail pesanan.",
+      "Order details retrieved successfully.",
       items
     );
   } catch (error) {
@@ -53,7 +53,7 @@ export const createOrderItems = async (
     const orderId = req.params.id;
 
     if (typeof orderId !== "string") {
-      return sendError(res, 400, "ID pesanan tidak valid.");
+      return sendError(res, 400, "Invalid order ID.");
     }
 
     const validation = createOrderItemsSchema.safeParse(req.body);
@@ -62,7 +62,7 @@ export const createOrderItems = async (
       return sendError(
         res,
         400,
-        validation.error.issues[0]?.message ?? "Data tidak valid."
+        validation.error.issues[0]?.message ?? "Invalid data."
       );
     }
 
@@ -77,15 +77,15 @@ export const createOrderItems = async (
     return sendSuccess(
       res,
       201,
-      "Produk berhasil ditambahkan ke pesanan.",
+      "Product added to the order successfully.",
       items
     );
   } catch (error) {
     const msg = error instanceof Error ? error.message : String(error);
-    if (msg.includes("tidak ditemukan")) {
+    if (msg.includes("not found")) {
       return sendError(res, 404, msg);
     }
-    if (msg.includes("tidak dapat diubah")) {
+    if (msg.includes("cannot be updated")) {
       return sendError(res, 400, msg);
     }
     next(error);
@@ -102,7 +102,7 @@ export const updateOrderItem = async (
     const orderItemId = req.params.itemId;
 
     if (typeof orderItemId !== "string" || !/^\d+$/.test(orderItemId)) {
-      return sendError(res, 400, "ID detail pesanan tidak valid.");
+      return sendError(res, 400, "Invalid order item ID.");
     }
 
     const validation = updateOrderItemSchema.safeParse(req.body);
@@ -111,7 +111,7 @@ export const updateOrderItem = async (
       return sendError(
         res,
         400,
-        validation.error.issues[0]?.message ?? "Data tidak valid."
+        validation.error.issues[0]?.message ?? "Invalid data."
       );
     }
 
@@ -127,14 +127,14 @@ export const updateOrderItem = async (
       return sendError(
         res,
         404,
-        "Detail pesanan tidak ditemukan atau tidak dapat diubah."
+        "Order item not found or cannot be updated."
       );
     }
 
     return sendSuccess(
       res,
       200,
-      "Jumlah produk berhasil diperbarui.",
+      "Product quantity updated successfully.",
       item
     );
   } catch (error) {
@@ -152,7 +152,7 @@ export const deleteOrderItem = async (
     const orderItemId = req.params.itemId;
 
     if (typeof orderItemId !== "string" || !/^\d+$/.test(orderItemId)) {
-      return sendError(res, 400, "ID detail pesanan tidak valid.");
+      return sendError(res, 400, "Invalid order item ID.");
     }
 
     const { id } = req.user!;
@@ -163,14 +163,14 @@ export const deleteOrderItem = async (
       return sendError(
         res,
         404,
-        "Detail pesanan tidak ditemukan atau tidak dapat dihapus."
+        "Order item not found or cannot be deleted."
       );
     }
 
     return sendSuccess(
       res,
       200,
-      "Produk berhasil dihapus dari pesanan.",
+      "Product removed from the order successfully.",
       item
     );
   } catch (error) {

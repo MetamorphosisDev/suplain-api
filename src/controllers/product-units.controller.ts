@@ -11,7 +11,7 @@ export const getAllProductUnits = async (
 ) => {
   try {
     const result = await getAllProductUnitsService();
-    return sendSuccess(res, 200, "Berhasil mengambil product units", result)
+    return sendSuccess(res, 200, "Product units retrieved successfully", result)
   } catch (error) {
     next(error)
   }
@@ -26,9 +26,9 @@ export const getProductUnitsById = async (
     const id = req.params.id;
 
     const result = await getProductUnitsByIdService(String(id));
-    if (!result) return sendError(res, 404, "Detail product units tidak ditemukan")
+    if (!result) return sendError(res, 404, "Product unit details not found.")
 
-    sendSuccess(res, 200, "Berhasil mengambil detail product units", result)
+    sendSuccess(res, 200, "Product unit details retrieved successfully", result)
   } catch (error) {
     next(error)
   }

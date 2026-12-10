@@ -78,9 +78,9 @@ export const createOrderItemsService = async (
         [orderId]
       );
       if (!orderCheck.rows[0]) {
-        throw new Error("Pesanan tidak ditemukan.");
+        throw new Error("Order not found.");
       }
-      throw new Error("Pesanan tidak dapat diubah karena status bukan pending.");
+      throw new Error("The order cannot be modified because its status is not pending.");
     }
 
     // Insert order items
@@ -115,7 +115,7 @@ export const createOrderItemsService = async (
     );
 
     if (result.rows.length !== data.items.length) {
-      throw new Error("Beberapa produk tidak ditemukan.");
+      throw new Error("One or more products were not found.");
     }
 
     await updateOrderTotal(client, orderId);

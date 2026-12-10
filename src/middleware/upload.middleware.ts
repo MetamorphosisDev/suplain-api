@@ -17,7 +17,7 @@ export const uploadImage = multer({
 
     if (!allowedTypes.includes(file.mimetype)) {
       return callback(
-        new Error("Format gambar harus JPG, PNG, atau WEBP")
+        new Error("Image must be JPG, PNG, or WEBP")
       );
     }
 

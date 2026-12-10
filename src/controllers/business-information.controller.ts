@@ -20,7 +20,7 @@ export const createBusinessInformation = async (
       return sendError(
         res,
         400,
-        validation.error.issues[0]?.message ?? "Data tidak valid."
+        validation.error.issues[0]?.message ?? "Invalid data."
       );
     }
 
@@ -40,7 +40,7 @@ export const createBusinessInformation = async (
       return sendError(
         res,
         404,
-        "Profil usaha tidak ditemukan."
+        "Business profile not found."
       );
     }
 
@@ -52,13 +52,13 @@ export const createBusinessInformation = async (
     return sendSuccess(
       res,
       201,
-      "Berhasil membuat informasi usaha.",
+      "Business information created successfully.",
       business_information
     );
   } catch (error) {
     const code = (error as { code?: string }).code;
     if (code === "23505") {
-      return sendError(res, 409, "Informasi usaha sudah ada untuk profil ini.");
+      return sendError(res, 409, "Business information already exists for this profile.");
     }
     next(error);
   }

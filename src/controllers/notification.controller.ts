@@ -19,7 +19,7 @@ export const getMyNotifications = async (
     return sendSuccess(
       res,
       200,
-      "Berhasil mengambil notifikasi.",
+      "Notifications retrieved successfully.",
       result
     );
   } catch (error) {
@@ -40,13 +40,13 @@ export const getMyNotificationById = async (
     );
 
     if (!result) {
-      return sendError(res, 404, "Notifikasi tidak ditemukan.");
+      return sendError(res, 404, "Notification not found.");
     }
 
     return sendSuccess(
       res,
       200,
-      "Berhasil mengambil detail notifikasi.",
+      "Notification details retrieved successfully.",
       result
     );
   } catch (error) {

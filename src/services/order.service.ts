@@ -105,7 +105,7 @@ export const createOrderService = async (
 ) => {
   // Prevent self-order.
   if (buyerId === data.supplier_id) {
-    throw new Error("Tidak dapat memesan dari akun Anda sendiri.");
+    throw new Error("You cannot place an order with your own supplier account.");
   }
 
   // Verify the supplier exists and has the supplier role.
@@ -115,10 +115,10 @@ export const createOrderService = async (
   );
   const supplier = supplierResult.rows[0];
   if (!supplier) {
-    throw new Error("Pemasok tidak ditemukan.");
+    throw new Error("Supplier not found.");
   }
   if (supplier.role !== "supplier") {
-    throw new Error("Pemasok tidak valid. Hanya akun supplier yang dapat menerima pesanan.");
+    throw new Error("Invalid supplier. Only supplier accounts can receive orders.");
   }
 
   const client = await pool.connect();
@@ -181,7 +181,7 @@ export const createOrderService = async (
     // Item count mismatch means a product was unavailable or below minimum order.
     if (itemsResult.rows.length !== data.items.length) {
       throw new Error(
-        "Satu atau lebih produk tidak tersedia atau jumlah di bawah minimum."
+        "One or more products are unavailable or below the minimum order quantity."
       );
     }
 
@@ -208,13 +208,13 @@ export const createOrderService = async (
     try {
       await createNotificationService(
         String(order.supplier_id),
-        "Pesanan Baru",
-        "Kamu menerima pesanan baru dari pemilik UMKM.",
+        "New Order",
+        "You have received a new order from a business owner.",
         "new_order",
         Number(order.id)
       );
     } catch (error) {
-      console.error("Gagal mengirim notifikasi pesanan baru:", error);
+      console.error("Failed to send new order notification:", error);
     }
 
     return {
@@ -307,13 +307,13 @@ export const updateOrderStatusService = async (
 
       if (items.length === 0) {
         await client.query("ROLLBACK");
-        throw new Error("Tidak ada item pesanan yang valid.");
+        throw new Error("The order does not contain any valid items.");
       }
 
       // The JOIN should filter to this supplier's products; guard against the mismatch.
       if (items.length !== itemsResult.rowCount) {
         await client.query("ROLLBACK");
-        throw new Error("Satu atau lebih produk tidak tersedia.");
+        throw new Error("One or more products are unavailable.");
       }
 
       for (const item of items) {
@@ -338,8 +338,8 @@ export const updateOrderStatusService = async (
         if (stockUpdateResult.rows.length === 0) {
           await client.query("ROLLBACK");
           throw new Error(
-            `Stok tidak mencukupi untuk produk "${item.product_name}". ` +
-            `Tersedia: ${Number(item.stock)}, Dibutuhkan: ${quantity}.`
+            `Insufficient stock for product "${item.product_name}". ` +
+            `Available: ${Number(item.stock)}, Required: ${quantity}.`
           );
         }
 
@@ -422,34 +422,36 @@ export const updateOrderStatusService = async (
     }
   > = {
     confirmed: {
-      title: "Pesanan Dikonfirmasi",
-      message: "Supplier telah mengonfirmasi pesanan kamu.",
+      title: "Order Confirmed",
+      message: "The supplier has confirmed your order.",
       type: "order_confirmed",
     },
     rejected: {
-      title: "Pesanan Ditolak",
-      message: "Maaf, supplier menolak pesanan kamu.",
+      title: "Order Rejected",
+      message: "The supplier has rejected your order.",
       type: "order_rejected",
     },
     completed: {
-      title: "Pesanan Selesai",
-      message: "Pesanan kamu telah diselesaikan oleh supplier.",
+      title: "Order Completed",
+      message: "Your order has been completed by the supplier.",
       type: "order_completed",
     },
   };
 
   const notification = notifications[status];
 
-  try {
-    await createNotificationService(
-      String(updatedOrder.buyer_id),
-      notification.title,
-      notification.message,
-      notification.type,
-      Number(updatedOrder.id)
-    );
-  } catch (error) {
-    console.error("Gagal mengirim notifikasi perubahan status:", error);
+  if (notification) {
+    try {
+      await createNotificationService(
+        String(updatedOrder.buyer_id),
+        notification.title,
+        notification.message,
+        notification.type,
+        Number(updatedOrder.id)
+      );
+    } catch (error) {
+      console.error("Failed to send order status notification:", error);
+    }
   }
 
   return updatedOrder;
@@ -510,13 +512,13 @@ export const cancelOrderService = async (
   try {
     await createNotificationService(
       String(order.supplier_id),
-      "Pesanan Dibatalkan",
-      "Owner telah membatalkan pesanan.",
+      "Order Cancelled",
+      "The owner has cancelled the order.",
       "order_cancelled",
       Number(order.id)
     );
   } catch (error) {
-    console.error("Gagal mengirim notifikasi pembatalan:", error);
+    console.error("Failed to send cancellation notification:", error);
   }
 
   return order;

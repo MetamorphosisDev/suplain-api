@@ -13,7 +13,7 @@ export const getOrderStatusHistories = async (
     const orderId = req.params.id;
 
     if (typeof orderId !== "string" || !/^\d+$/.test(orderId)) {
-      return sendError(res, 400, "ID pesanan tidak valid.");
+      return sendError(res, 400, "Invalid order ID.");
     }
 
     const { id, role } = req.user!;
@@ -27,7 +27,7 @@ export const getOrderStatusHistories = async (
     return sendSuccess(
       res,
       200,
-      "Berhasil mengambil riwayat status pesanan.",
+      "Order status history retrieved successfully.",
       histories
     );
   } catch (error) {

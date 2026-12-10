@@ -112,6 +112,7 @@ export const getAllBusinessProfilesService = async () => {
     `
     SELECT
       id,
+      user_id,
       business_name,
       business_description,
       business_category,
@@ -143,18 +144,34 @@ export const getAllBusinessProfilesService = async () => {
   return result.rows;
 };
 
-// Get by id
-export const getBusinessProfileByIdService = async (
-  businessId: string
+// Public business details never include private payout information.
+export const getBusinessProfileByIdService = async (businessId: string) => {
+  const result = await pool.query(
+    `SELECT
+      id, business_name, business_description, business_category,
+      established_date, business_email, business_phone, alternative_phone,
+      socialmedia_url, website_url, business_logo_url, business_image_url,
+      business_address, village, district, city, province, postal_code,
+      operating_days, opening_time, closing_time, is_verified
+    FROM business_profiles
+    WHERE id = $1 AND is_active = TRUE`,
+    [businessId]
+  );
+
+  return result.rows[0] || null;
+};
+
+// Full profile lookup is restricted to the authenticated supplier's own record.
+export const getBusinessProfileForOwnerService = async (
+  businessId: string,
+  userId: string
 ) => {
   const result = await pool.query(
-    `
-    SELECT *
-    FROM business_profiles
-    WHERE id = $1
-      AND is_active = TRUE
-    `,
-    [businessId]
+    `SELECT *
+     FROM business_profiles
+     WHERE id = $1 AND user_id = $2 AND is_active = TRUE
+     LIMIT 1`,
+    [businessId, userId]
   );
 
   return result.rows[0] || null;

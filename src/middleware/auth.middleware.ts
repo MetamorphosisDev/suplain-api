@@ -13,7 +13,7 @@ export function authMiddleware(
     return sendError(
       res,
       401,
-      "Token autentikasi tidak ditemukan. Silakan login terlebih dahulu."
+      "Authentication token is missing. Please sign in."
     );
   }
 
@@ -32,7 +32,7 @@ export function authMiddleware(
     return sendError(
       res,
       401,
-      "Token tidak valid atau sudah kedaluwarsa. Silakan login kembali."
+      "Invalid or expired authentication token. Please sign in again."
     );
   }
 }

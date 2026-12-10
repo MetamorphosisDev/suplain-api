@@ -43,7 +43,7 @@ export const getAllProduct = async (
   try {
     const products = await getAllProductService();
 
-    return sendSuccess(res, 200, "Berhasil mengambil data produk.", products);
+    return sendSuccess(res, 200, "Products retrieved successfully.", products);
   } catch (error) {
     next(error);
   }
@@ -61,10 +61,10 @@ export const getProductById = async (
     const product = await getProductByIdService(code);
 
     if (!product) {
-      return sendError(res, 404, "Produk tidak ditemukan.");
+      return sendError(res, 404, "Product not found.");
     }
 
-    return sendSuccess(res, 200, "Berhasil mengambil detail produk.", product);
+    return sendSuccess(res, 200, "Product details retrieved successfully.", product);
   } catch (error) {
     next(error);
   }
@@ -84,7 +84,7 @@ export const getProductByCategory = async (
     return sendSuccess(
       res,
       200,
-      "Berhasil mengambil produk berdasarkan kategori.",
+      "Products retrieved by category successfully.",
       products
     );
   } catch (error) {
@@ -106,7 +106,7 @@ export const getProductsBySupplier = async (
 
     // Reject non-UUID input early to avoid Postgres error 22P02.
     if (!UUID_REGEX.test(supplierId)) {
-      return sendError(res, 400, "ID supplier tidak valid.");
+      return sendError(res, 400, "Invalid supplier ID.");
     }
 
     const products =
@@ -115,7 +115,7 @@ export const getProductsBySupplier = async (
     return sendSuccess(
       res,
       200,
-      "Berhasil mengambil produk supplier.",
+      "Supplier products retrieved successfully.",
       products
     );
   } catch (error) {
@@ -135,7 +135,7 @@ export const getMyProducts = async (
     const products =
       await getAllProductByBusinessProfilesSupplierService(supplierId);
 
-    return sendSuccess(res, 200, "Berhasil mengambil produk Anda.", products);
+    return sendSuccess(res, 200, "Your products retrieved successfully.", products);
   } catch (error) {
     next(error);
   }
@@ -167,7 +167,7 @@ export const createProduct = async (
       return sendError(
         res,
         400,
-        validation.error.issues[0]?.message ?? "Data tidak valid"
+        validation.error.issues[0]?.message ?? "Invalid data"
       );
     }
 
@@ -180,11 +180,11 @@ export const createProduct = async (
     ]);
 
     if (!categoryExists) {
-      return sendError(res, 400, "Kategori tidak valid.");
+      return sendError(res, 400, "Invalid category.");
     }
 
     if (!unitExists) {
-      return sendError(res, 400, "Satuan tidak valid.");
+      return sendError(res, 400, "Invalid unit.");
     }
 
     let imageUrl;
@@ -196,7 +196,7 @@ export const createProduct = async (
         return sendError(
           res,
           400,
-          (uploadError as Error).message ?? "Upload gambar gagal."
+          (uploadError as Error).message ?? "Image upload failed."
         );
       }
     }
@@ -212,7 +212,7 @@ export const createProduct = async (
       productData
     );
 
-    return sendSuccess(res, 201, "Produk berhasil ditambahkan.", product);
+    return sendSuccess(res, 201, "Product created successfully.", product);
   } catch (error) {
     const code = (error as { code?: string }).code;
 
@@ -220,7 +220,7 @@ export const createProduct = async (
       return sendError(
         res,
         409,
-        "Nama produk sudah ada untuk supplier ini."
+        "A product with this name already exists for this supplier."
       );
     }
 
@@ -272,7 +272,7 @@ export const updateProduct = async (
       req.body.is_available !== undefined &&
       data.is_available === undefined
     ) {
-      return sendError(res, 400, "Status ketersediaan produk tidak valid.");
+      return sendError(res, 400, "Invalid product availability status.");
     }
 
     const validation = updateProductSchema.safeParse(data);
@@ -281,7 +281,7 @@ export const updateProduct = async (
       return sendError(
         res,
         400,
-        validation.error.issues[0]?.message ?? "Data tidak valid"
+        validation.error.issues[0]?.message ?? "Invalid data"
       );
     }
 
@@ -289,11 +289,11 @@ export const updateProduct = async (
     const { category_id, unit_id } = validation.data;
 
     if (category_id !== undefined && !(await categoryExistsService(category_id))) {
-      return sendError(res, 400, "Kategori tidak valid.");
+      return sendError(res, 400, "Invalid category.");
     }
 
     if (unit_id !== undefined && !(await productUnitExistsService(unit_id))) {
-      return sendError(res, 400, "Satuan tidak valid.");
+      return sendError(res, 400, "Invalid unit.");
     }
 
     let imageUrl;
@@ -305,7 +305,7 @@ export const updateProduct = async (
         return sendError(
           res,
           400,
-          (uploadError as Error).message ?? "Upload gambar gagal."
+          (uploadError as Error).message ?? "Image upload failed."
         );
       }
     }
@@ -327,10 +327,10 @@ export const updateProduct = async (
     );
 
     if (!product) {
-      return sendError(res, 404, "Produk tidak ditemukan.");
+      return sendError(res, 404, "Product not found.");
     }
 
-    return sendSuccess(res, 200, "Produk berhasil diperbarui.", product);
+    return sendSuccess(res, 200, "Product updated successfully.", product);
   } catch (error) {
     next(error);
   }
@@ -353,7 +353,7 @@ export const updateProductStock = async (
       return sendError(
         res,
         400,
-        validation.error.issues[0]?.message ?? "Data tidak valid"
+        validation.error.issues[0]?.message ?? "Invalid data"
       );
     }
 
@@ -370,10 +370,10 @@ export const updateProductStock = async (
     );
 
     if (!product) {
-      return sendError(res, 404, "Produk tidak ditemukan.");
+      return sendError(res, 404, "Product not found.");
     }
 
-    return sendSuccess(res, 200, "Stok produk berhasil diperbarui.", product);
+    return sendSuccess(res, 200, "Product stock updated successfully.", product);
   } catch (error) {
     next(error);
   }
@@ -392,10 +392,10 @@ export const deleteProduct = async (
     const product = await deleteProductService(code, supplierId);
 
     if (!product) {
-      return sendError(res, 404, "Produk tidak ditemukan.");
+      return sendError(res, 404, "Product not found.");
     }
 
-    return sendSuccess(res, 200, "Produk berhasil dinonaktifkan.", product);
+    return sendSuccess(res, 200, "Product deactivated successfully.", product);
   } catch (error) {
     next(error);
   }

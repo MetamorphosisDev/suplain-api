@@ -19,7 +19,7 @@ router.post(
   createRefund
 );
 
-// Get refund for a payment (owner / supplier terkait)
+// Get refund for a payment (owner / related supplier)
 router.get(
   "/:paymentId",
   authMiddleware,

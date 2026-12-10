@@ -41,7 +41,7 @@ router.post(
   createPayment
 );
 
-// Get payment (owner / supplier terkait)
+// Get payment (owner / related supplier)
 router.get(
   "/:orderId",
   authMiddleware,

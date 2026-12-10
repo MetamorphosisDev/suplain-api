@@ -2,44 +2,42 @@
 import { z } from "zod";
 
 const userRoleSchema = z.enum(["owner", "supplier"]);
-const genderSchema = z.enum(["pria", "wanita", "rahasia"]).default('rahasia');
 
 // Login
 export const loginSchema = z.object({
 
   email: z
     .string()
-    .regex(
-      /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/,
-      "Format email tidak valid"
-    )
-    .email("Email tidak valid"),
+    .trim()
+    .email("Enter a valid email address."),
 
 
   password: z
     .string()
-    .min(1, "Password wajib diisi"),
+    .min(1, "Password is required"),
 });
 
 // Register
 export const registerSchema = z.object({
   name: z
     .string()
-    .min(1, "Nama wajib diisi")
-    .max(150, "Nama maksimal 150 karakter"),
+    .trim()
+    .min(1, "Name is required.")
+    .max(150, "Name cannot exceed 150 characters."),
 
   email: z
     .string()
-    .email("Email tidak valid"),
+    .trim()
+    .email("Enter a valid email address."),
 
   password: z
     .string()
-    .min(8, "Password minimal 8 karakter"),
+    .min(8, "Password must contain at least 8 characters."),
 
   phone_number: z
     .string()
-    .regex(/^[0-9]{10,15}$/, "Nomor telepon tidak valid")
-    .optional(),
+    .trim()
+    .regex(/^[0-9]{10,15}$/, "Enter a valid phone number (10–15 digits)."),
 
   role: userRoleSchema,
 });

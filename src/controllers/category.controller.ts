@@ -14,7 +14,7 @@ export const getAllCategories = async (
   try {
     const result = await getAllCategoriesService();
 
-    return sendSuccess(res, 200, "Berhasil mengambil semua kategori", result);
+    return sendSuccess(res, 200, "Categories retrieved successfully", result);
   } catch (error) {
     next(error);
   }
@@ -31,10 +31,10 @@ export const getCategoryById = async (
     const result = await getCategoryByIdService(String(id));
 
     if (!result) {
-      return sendError(res, 404, "Kategori tidak ditemukan");
+      return sendError(res, 404, "Category not found.");
     }
 
-    return sendSuccess(res, 200, "Berhasil mengambil detail kategori", result);
+    return sendSuccess(res, 200, "Category details retrieved successfully", result);
   } catch (error) {
     next(error);
   }

@@ -1,109 +1,215 @@
 
 import { z } from "zod";
 
-// Create business profile
+const optionalText = (max: number, label: string) =>
+  z
+    .string()
+    .trim()
+    .max(max, `${label} cannot exceed ${max} characters.`)
+    .optional();
+
+const nullableText = (max: number, label: string) =>
+  z
+    .string()
+    .trim()
+    .max(max, `${label} cannot exceed ${max} characters.`)
+    .nullable()
+    .optional();
+
+const optionalUrl = (label: string) =>
+  z
+    .string()
+    .trim()
+    .url(`Enter a valid ${label} URL.`)
+    .refine(
+      (value) => /^https?:\/\//i.test(value),
+      `The ${label} URL must start with http:// or https://.`,
+    )
+    .max(255, `${label} URL cannot exceed 255 characters.`)
+    .nullable()
+    .optional();
+
+const timeField = z
+  .string()
+  .regex(
+    /^([01]\d|2[0-3]):[0-5]\d$/,
+    "Use 24-hour time in HH:mm format.",
+  );
+
 export const createBusinessProfileSchema = z.object({
-  business_name: z.string()
-    .min(1, "Nama usaha wajib diisi")
-    .max(150, "Nama usaha maksimal 150 karakter"),
+  business_name: z
+    .string()
+    .trim()
+    .min(1, "Business name is required.")
+    .max(150, "Business name cannot exceed 150 characters."),
 
-  business_description: z.string()
-    .min(1, "Deskripsi usaha wajib diisi")
-    .max(2000, "Deskripsi usaha maksimal 2000 karakter"),
+  business_description: z
+    .string()
+    .trim()
+    .min(1, "Business description is required.")
+    .max(2000, "Business description cannot exceed 2,000 characters."),
 
-  business_category: z.string()
-    .min(1, "Kategori usaha wajib dipilih")
-    .max(100, "Kategori usaha maksimal 100 karakter"),
+  business_category: z
+    .string()
+    .trim()
+    .min(1, "Business category is required.")
+    .max(100, "Business category cannot exceed 100 characters."),
 
-  established_date: z.string()
-    .date("Format tanggal berdiri tidak valid"),
+  established_date: z.string().date("Enter a valid establishment date."),
 
-  business_email: z.string()
-    .email("Format email usaha tidak valid")
-    .max(255, "Email usaha maksimal 255 karakter"),
-
-  business_phone: z.string()
-    .min(1, "Nomor telepon usaha wajib diisi")
-    .max(20, "Nomor telepon usaha maksimal 20 karakter"),
-
-  alternative_phone: z.string()
-    .max(20, "Nomor telepon alternatif maksimal 20 karakter")
+  business_email: z
+    .string()
+    .trim()
+    .email("Enter a valid business email address.")
+    .max(255, "Business email cannot exceed 255 characters.")
+    .nullable()
     .optional(),
 
-  socialmedia_url: z.string()
-    .max(255, "URL media sosial maksimal 255 karakter")
-    .optional(),
+  business_phone: z
+    .string()
+    .trim()
+    .min(1, "Business phone number is required.")
+    .max(20, "Business phone number cannot exceed 20 characters."),
 
-  website_url: z.string()
-    .max(255, "URL website maksimal 255 karakter")
-    .optional(),
+  alternative_phone: nullableText(20, "Alternative phone number"),
 
-  business_logo_url: z.string()
-    .optional(),
+  socialmedia_url: optionalUrl("social media"),
 
-  business_image_url: z.string()
-    .optional(),
+  website_url: optionalUrl("website"),
 
-  // Address
-  business_address: z.string()
-    .min(1, "Alamat usaha wajib diisi"),
+  business_logo_url: optionalUrl("business logo"),
 
-  village: z.string()
-    .min(1, "Kelurahan/desa wajib diisi")
-    .max(100, "Nama kelurahan/desa maksimal 100 karakter"),
+  business_image_url: optionalUrl("business image"),
 
-  district: z.string()
-    .min(1, "Kecamatan wajib diisi")
-    .max(100, "Nama kecamatan maksimal 100 karakter"),
+  business_address: z
+    .string()
+    .trim()
+    .min(1, "Business address is required.")
+    .max(1000, "Business address cannot exceed 1,000 characters."),
 
-  city: z.string()
-    .min(1, "Kota wajib diisi")
-    .max(100, "Nama kota maksimal 100 karakter")
+  village: z
+    .string()
+    .trim()
+    .min(1, "Village is required.")
+    .max(100, "Village cannot exceed 100 characters."),
+
+  district: z
+    .string()
+    .trim()
+    .min(1, "District is required.")
+    .max(100, "District cannot exceed 100 characters."),
+
+  city: z
+    .string()
+    .trim()
+    .min(1, "City is required.")
+    .max(100, "City cannot exceed 100 characters.")
     .default("Depok"),
 
-  province: z.string()
-    .min(1, "Provinsi wajib diisi")
-    .max(100, "Nama provinsi maksimal 100 karakter")
+  province: z
+    .string()
+    .trim()
+    .min(1, "Province is required.")
+    .max(100, "Province cannot exceed 100 characters.")
     .default("Jawa Barat"),
 
-  postal_code: z.string()
-    .max(10, "Kode pos maksimal 10 karakter")
-    .optional(),
+  postal_code: nullableText(10, "Postal code"),
 
-  // Operational information
-  operating_days: z.string()
-    .max(100, "Hari operasional maksimal 100 karakter")
-    .optional(),
+  operating_days: nullableText(100, "Operating days"),
 
-  opening_time: z.string()
-    .regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Format jam buka harus HH:mm")
-    .optional(),
+  opening_time: timeField.nullable().optional(),
 
-  closing_time: z.string()
-    .regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Format jam tutup harus HH:mm")
-    .optional(),
+  closing_time: timeField.nullable().optional(),
 
-  // Bank account
-  bank_name: z.string()
-    .max(50, "Nama bank maksimal 50 karakter")
-    .optional(),
+  bank_name: nullableText(50, "Bank name"),
 
-  bank_account_number: z.string()
-    .max(50, "Nomor rekening maksimal 50 karakter")
-    .optional(),
+  bank_account_number: nullableText(50, "Bank account number"),
 
-  bank_account_holder: z.string()
-    .max(150, "Nama pemilik rekening maksimal 150 karakter")
-    .optional(),
+  bank_account_holder: nullableText(150, "Bank account holder"),
 });
 
-// Update business profile
-export const updateBusinessProfileSchema =
-  createBusinessProfileSchema.partial();
+export const updateBusinessProfileSchema = z.object({
+  business_name: z
+    .string()
+    .trim()
+    .min(1, "Business name is required.")
+    .max(150, "Business name cannot exceed 150 characters.")
+    .optional(),
 
-// Types
-export type CreateBusinessProfileInput =
-  z.infer<typeof createBusinessProfileSchema>;
+  business_description: nullableText(2000, "Business description"),
 
-export type BusinessProfileInput =
-  z.infer<typeof updateBusinessProfileSchema>;
+  business_category: nullableText(100, "Business category"),
+
+  established_date: z
+    .string()
+    .date("Enter a valid establishment date.")
+    .nullable()
+    .optional(),
+
+  business_email: z
+    .string()
+    .trim()
+    .email("Enter a valid business email address.")
+    .max(255, "Business email cannot exceed 255 characters.")
+    .nullable()
+    .optional(),
+
+  business_phone: nullableText(20, "Business phone number"),
+
+  alternative_phone: nullableText(20, "Alternative phone number"),
+
+  socialmedia_url: optionalUrl("social media"),
+
+  website_url: optionalUrl("website"),
+
+  business_logo_url: optionalUrl("business logo"),
+
+  business_image_url: optionalUrl("business image"),
+
+  business_address: z
+    .string()
+    .trim()
+    .min(1, "Business address is required.")
+    .max(1000, "Business address cannot exceed 1,000 characters.")
+    .optional(),
+
+  village: nullableText(100, "Village"),
+
+  district: nullableText(100, "District"),
+
+  city: z
+    .string()
+    .trim()
+    .min(1, "City is required.")
+    .max(100, "City cannot exceed 100 characters.")
+    .optional(),
+
+  province: z
+    .string()
+    .trim()
+    .min(1, "Province is required.")
+    .max(100, "Province cannot exceed 100 characters.")
+    .optional(),
+
+  postal_code: nullableText(10, "Postal code"),
+
+  operating_days: nullableText(100, "Operating days"),
+
+  opening_time: timeField.nullable().optional(),
+
+  closing_time: timeField.nullable().optional(),
+
+  bank_name: nullableText(50, "Bank name"),
+
+  bank_account_number: nullableText(50, "Bank account number"),
+
+  bank_account_holder: nullableText(150, "Bank account holder"),
+});
+
+export type CreateBusinessProfileInput = z.infer<
+  typeof createBusinessProfileSchema
+>;
+
+export type BusinessProfileInput = z.infer<
+  typeof updateBusinessProfileSchema
+>;

@@ -5,6 +5,7 @@ import {
   getHomeBusinessProfilesService,
   getAllBusinessProfilesService,
   getBusinessProfileByIdService,
+  getBusinessProfileForOwnerService,
   createBusinessProfileService,
   updateBusinessProfileService,
   deleteBusinessProfileService,
@@ -27,7 +28,7 @@ export const getHomeProfile = async (
   try {
     const result = await getHomeBusinessProfilesService();
 
-    return sendSuccess(res, 200, "Berhasil mengambil profil usaha.", result);
+    return sendSuccess(res, 200, "Business profile loaded successfully.", result);
   } catch (error) {
     next(error);
   }
@@ -43,22 +44,19 @@ export const getMyBusinessProfile = async (
     const result = await getMyBusinessProfileService(req.user!.id);
 
     if (!result) {
-      return sendError(res, 404, "Profil usaha tidak ditemukan.");
+      return sendError(res, 404, "Business profile not found.");
     }
 
     return sendSuccess(
       res,
       200,
-      "Berhasil mengambil profil usaha.",
+      "Business profile loaded successfully.",
       result
     );
   } catch (error) {
     next(error);
   }
 };
-
-// UUID validation for supplier id (users.id is UUID type).
-const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 // Get store profile by supplier user id (for store pages)
 export const getBusinessProfileBySupplier = async (
@@ -69,18 +67,13 @@ export const getBusinessProfileBySupplier = async (
   try {
     const supplierId = String(req.params.supplierId);
 
-    // Reject non-UUID input early to avoid Postgres error 22P02.
-    if (!UUID_REGEX.test(supplierId)) {
-      return sendError(res, 400, "ID supplier tidak valid.");
-    }
-
     const result = await getBusinessProfileBySupplierService(supplierId);
 
     if (!result) {
-      return sendError(res, 404, "Profil usaha tidak ditemukan.");
+      return sendError(res, 404, "Business profile not found.");
     }
 
-    return sendSuccess(res, 200, "Berhasil mengambil profil usaha.", result);
+    return sendSuccess(res, 200, "Business profile loaded successfully.", result);
   } catch (error) {
     next(error);
   }
@@ -98,7 +91,7 @@ export const getAllBusinessProfiles = async (
     return sendSuccess(
       res,
       200,
-      "Berhasil mengambil semua profil usaha.",
+      "Business profiles loaded successfully.",
       result
     );
   } catch (error) {
@@ -116,16 +109,16 @@ export const getBusinessProfileById = async (
     const id = req.params.id;
 
     if (typeof id !== "string") {
-      return sendError(res, 400, "ID profil usaha tidak valid.");
+      return sendError(res, 400, "Invalid business profile ID.");
     }
 
     const result = await getBusinessProfileByIdService(id);
 
     if (!result) {
-      return sendError(res, 404, "Profil usaha tidak ditemukan.");
+      return sendError(res, 404, "Business profile not found.");
     }
 
-    return sendSuccess(res, 200, "Berhasil mengambil profil usaha.", result);
+    return sendSuccess(res, 200, "Business profile loaded successfully.", result);
   } catch (error) {
     next(error);
   }
@@ -144,7 +137,7 @@ export const createBusinessProfile = async (
       return sendError(
         res,
         400,
-        validation.error.issues[0]?.message ?? "Data tidak valid."
+        validation.error.issues[0]?.message ?? "Invalid data."
       );
     }
 
@@ -163,7 +156,7 @@ export const createBusinessProfile = async (
         return sendError(
           res,
           400,
-          (uploadError as Error).message ?? "Upload logo gagal."
+          (uploadError as Error).message ?? "Logo upload failed."
         );
       }
     }
@@ -175,7 +168,7 @@ export const createBusinessProfile = async (
         return sendError(
           res,
           400,
-          (uploadError as Error).message ?? "Upload gambar usaha gagal."
+          (uploadError as Error).message ?? "Business image upload failed."
         );
       }
     }
@@ -186,11 +179,11 @@ export const createBusinessProfile = async (
       ...(business_image_url && { business_image_url }),
     });
 
-    return sendSuccess(res, 201, "Profil usaha berhasil dibuat.", result);
+    return sendSuccess(res, 201, "Business profile created successfully.", result);
   } catch (error) {
     const code = (error as { code?: string }).code;
     if (code === "23505") {
-      return sendError(res, 409, "Profil usaha sudah ada untuk akun ini.");
+      return sendError(res, 409, "A business profile already exists for this account.");
     }
     next(error);
   }
@@ -207,7 +200,7 @@ export const updateBusinessProfile = async (
     const id = req.params.id;
 
     if (typeof id !== "string") {
-      return sendError(res, 400, "ID profil usaha tidak valid.");
+      return sendError(res, 400, "Invalid business profile ID.");
     }
 
     const validation = updateBusinessProfileSchema.safeParse(req.body);
@@ -216,14 +209,14 @@ export const updateBusinessProfile = async (
       return sendError(
         res,
         400,
-        validation.error.issues[0]?.message ?? "Data tidak valid."
+        validation.error.issues[0]?.message ?? "Invalid data."
       );
     }
 
-    const existingProfile = await getBusinessProfileByIdService(id);
+    const existingProfile = await getBusinessProfileForOwnerService(id, req.user!.id);
 
-    if (!existingProfile || existingProfile.user_id !== req.user!.id) {
-      return sendError(res, 404, "Profil usaha tidak ditemukan.");
+    if (!existingProfile) {
+      return sendError(res, 404, "Business profile not found.");
     }
 
     const files = req.files as {
@@ -233,59 +226,43 @@ export const updateBusinessProfile = async (
 
     const business_logo_url = files?.business_logo?.[0]
       ? await uploadImage(files.business_logo[0], "suplain/logos")
-      : existingProfile.business_logo_url;
+      : req.body.remove_business_logo === "true"
+        ? null
+        : existingProfile.business_logo_url;
 
     const business_image_url = files?.business_image?.[0]
       ? await uploadImage(files.business_image[0], "suplain/images")
-      : existingProfile.business_image_url;
+      : req.body.remove_business_image === "true"
+        ? null
+        : existingProfile.business_image_url;
 
-    // Merge old and new data; fields not in the request keep their existing values.
+    const next = <T>(value: T | undefined, current: T): T =>
+      value === undefined ? current : value;
+
     const updateData: BusinessProfileUpdateInput = {
-      business_name: validation.data.business_name ?? existingProfile.business_name,
-      business_description:
-        validation.data.business_description ??
-        existingProfile.business_description,
-      business_category:
-        validation.data.business_category ?? existingProfile.business_category,
-      established_date:
-        validation.data.established_date ?? existingProfile.established_date,
-      business_email:
-        validation.data.business_email ?? existingProfile.business_email,
-      business_phone:
-        validation.data.business_phone ?? existingProfile.business_phone,
-      alternative_phone:
-        validation.data.alternative_phone ??
-        existingProfile.alternative_phone,
-      socialmedia_url:
-        validation.data.socialmedia_url ?? existingProfile.socialmedia_url,
-      website_url:
-        validation.data.website_url ?? existingProfile.website_url,
+      business_name: next(validation.data.business_name, existingProfile.business_name),
+      business_description: next(validation.data.business_description, existingProfile.business_description),
+      business_category: next(validation.data.business_category, existingProfile.business_category),
+      established_date: next(validation.data.established_date, existingProfile.established_date),
+      business_email: next(validation.data.business_email, existingProfile.business_email),
+      business_phone: next(validation.data.business_phone, existingProfile.business_phone),
+      alternative_phone: next(validation.data.alternative_phone, existingProfile.alternative_phone),
+      socialmedia_url: next(validation.data.socialmedia_url, existingProfile.socialmedia_url),
+      website_url: next(validation.data.website_url, existingProfile.website_url),
       business_logo_url,
       business_image_url,
-      business_address:
-        validation.data.business_address ?? existingProfile.business_address,
-      village: validation.data.village ?? existingProfile.village,
-      district: validation.data.district ?? existingProfile.district,
-      city: validation.data.city ?? existingProfile.city,
-      province: validation.data.province ?? existingProfile.province,
-      postal_code: validation.data.postal_code ?? existingProfile.postal_code,
-      operating_days:
-        validation.data.operating_days ?? existingProfile.operating_days,
-      opening_time: validation.data.opening_time ?? existingProfile.opening_time,
-      closing_time:
-        validation.data.closing_time ?? existingProfile.closing_time,
-      bank_name:
-        validation.data.bank_name ??
-        existingProfile.bank_name ??
-        null,
-      bank_account_number:
-        validation.data.bank_account_number ??
-        existingProfile.bank_account_number ??
-        null,
-      bank_account_holder:
-        validation.data.bank_account_holder ??
-        existingProfile.bank_account_holder ??
-        null,
+      business_address: next(validation.data.business_address, existingProfile.business_address),
+      village: next(validation.data.village, existingProfile.village),
+      district: next(validation.data.district, existingProfile.district),
+      city: next(validation.data.city, existingProfile.city),
+      province: next(validation.data.province, existingProfile.province),
+      postal_code: next(validation.data.postal_code, existingProfile.postal_code),
+      operating_days: next(validation.data.operating_days, existingProfile.operating_days),
+      opening_time: next(validation.data.opening_time, existingProfile.opening_time),
+      closing_time: next(validation.data.closing_time, existingProfile.closing_time),
+      bank_name: next(validation.data.bank_name, existingProfile.bank_name),
+      bank_account_number: next(validation.data.bank_account_number, existingProfile.bank_account_number),
+      bank_account_holder: next(validation.data.bank_account_holder, existingProfile.bank_account_holder),
     };
 
     const result = await updateBusinessProfileService(
@@ -297,7 +274,7 @@ export const updateBusinessProfile = async (
     return sendSuccess(
       res,
       200,
-      "Profil usaha berhasil diperbarui.",
+      "Business profile updated successfully.",
       result
     );
   } catch (error) {
@@ -316,16 +293,16 @@ export const deleteBusinessProfile = async (
     const id = req.params.id;
 
     if (typeof id !== "string") {
-      return sendError(res, 400, "ID profil usaha tidak valid.");
+      return sendError(res, 400, "Invalid business profile ID.");
     }
 
     const result = await deleteBusinessProfileService(id, req.user!.id);
 
     if (!result) {
-      return sendError(res, 404, "Profil usaha tidak ditemukan.");
+      return sendError(res, 404, "Business profile not found.");
     }
 
-    return sendSuccess(res, 200, "Profil usaha berhasil dihapus.", result);
+    return sendSuccess(res, 200, "Business profile deleted successfully.", result);
   } catch (error) {
     next(error);
   }

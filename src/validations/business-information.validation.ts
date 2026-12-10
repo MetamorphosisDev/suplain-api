@@ -1,39 +1,49 @@
 import { z } from "zod";
 
-// Create business information
 export const createBusinessInformationSchema = z.object({
-  business_story: z.string(),
+  business_story: z
+    .string()
+    .trim()
+    .min(1, "Business story is required.")
+    .max(2000, "Business story cannot exceed 2,000 characters."),
 
   business_field: z
     .string()
-    .max(100, "Bidang usaha maksimal 100 karakter"),
+    .trim()
+    .min(1, "Business field is required.")
+    .max(100, "Business field cannot exceed 100 characters."),
 
-  main_products: z.string(),
+  main_products: z
+    .string()
+    .trim()
+    .min(1, "Main products are required.")
+    .max(1000, "Main products cannot exceed 1,000 characters."),
 
   established_year: z
     .number()
-    .int("Tahun pendirian harus berupa bilangan bulat")
-    .min(1900, "Tahun pendirian tidak valid")
-    .max(
-      new Date().getFullYear(),
-      "Tahun pendirian tidak boleh melebihi tahun sekarang"
-    ),
+    .int("Establishment year must be an integer.")
+    .min(1900, "Enter a valid establishment year.")
+    .max(new Date().getFullYear(), "Establishment year cannot be in the future."),
 
   average_monthly_revenue: z
     .number()
-    .int("Pendapatan harus berupa bilangan bulat")
-    .min(0, "Pendapatan tidak boleh negatif")
-    .safe("Pendapatan terlalu besar"),
+    .int("Monthly revenue must be an integer.")
+    .min(0, "Monthly revenue cannot be negative.")
+    .safe("Monthly revenue is too large."),
 
   employee_count: z
     .number()
-    .int("Jumlah karyawan harus berupa bilangan bulat")
-    .min(0, "Jumlah karyawan tidak boleh negatif"),
+    .int("Employee count must be an integer.")
+    .min(0, "Employee count cannot be negative.")
+    .max(1000000, "Employee count is too large."),
 
-  business_goals: z.string(),
+  business_goals: z
+    .string()
+    .trim()
+    .min(1, "Business goals are required.")
+    .max(1000, "Business goals cannot exceed 1,000 characters."),
 });
 
-// Type
 export type CreateBusinessInformationInput = z.infer<
   typeof createBusinessInformationSchema
 >;

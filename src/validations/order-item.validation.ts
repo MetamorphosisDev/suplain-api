@@ -5,16 +5,16 @@ import { z } from "zod";
 export const createOrderItemSchema = z.object({
   product_code: z
     .string()
-    .min(1, "Produk wajib dipilih")
-    .max(20, "Kode produk tidak valid"),
+    .min(1, "Select a product")
+    .max(20, "Enter a valid product code"),
 
   quantity: z
     .number()
-    .positive("Jumlah pesanan harus lebih dari 0")
-    .max(999999999.999, "Jumlah pesanan terlalu besar")
+    .positive("Order quantity must be greater than 0")
+    .max(999999999.999, "Order quantity is too large")
     .refine(
       (value) => Number(value.toFixed(3)) === value,
-      "Jumlah pesanan maksimal 3 angka desimal"
+      "Order quantity cannot have more than 3 decimal places"
     ),
 });
 
@@ -22,18 +22,18 @@ export const createOrderItemSchema = z.object({
 export const createOrderItemsSchema = z.object({
   items: z
     .array(createOrderItemSchema)
-    .min(1, "Pesanan minimal harus memiliki 1 produk"),
+    .min(1, "An order must contain at least one product"),
 });
 
 // Update order item quantity
 export const updateOrderItemSchema = z.object({
   quantity: z
     .number()
-    .positive("Jumlah pesanan harus lebih dari 0")
-    .max(999999999.999, "Jumlah pesanan terlalu besar")
+    .positive("Order quantity must be greater than 0")
+    .max(999999999.999, "Order quantity is too large")
     .refine(
       (value) => Number(value.toFixed(3)) === value,
-      "Jumlah pesanan maksimal 3 angka desimal"
+      "Order quantity cannot have more than 3 decimal places"
     ),
 });
 

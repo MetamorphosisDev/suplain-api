@@ -1,48 +1,54 @@
 
 import { z } from "zod";
 
+const stockSchema = z
+  .number()
+  .min(0, "Stock cannot be negative.")
+  .max(999999999.999, "Stock exceeds the supported limit.")
+  .refine((value) => Number(value.toFixed(3)) === value, "Stock cannot have more than 3 decimal places.");
+
+const minimumOrderQuantitySchema = z
+  .number()
+  .positive("Minimum order quantity must be greater than zero.")
+  .max(999999999.999, "Minimum order quantity exceeds the supported limit.")
+  .refine((value) => Number(value.toFixed(3)) === value, "Minimum order quantity cannot have more than 3 decimal places.");
+
 // Create product
 export const createProductSchema = z.object({
   category_id: z
     .number()
-    .int("Kategori tidak valid")
-    .positive("Kategori wajib dipilih"),
+    .int("Invalid category")
+    .positive("Select a category"),
 
   unit_id: z
     .number()
-    .int("Satuan tidak valid")
-    .positive("Satuan wajib dipilih"),
+    .int("Invalid unit")
+    .positive("Select a unit"),
 
   name: z
     .string()
     .trim()
-    .min(1, "Nama produk wajib diisi")
-    .max(150, "Nama produk maksimal 150 karakter"),
+    .min(1, "Product name is required")
+    .max(150, "Product name cannot exceed 150 characters"),
 
   description: z
     .string()
     .trim()
-    .min(1, "Deskripsi produk wajib diisi")
-    .max(1000, "Deskripsi produk maksimal 1000 karakter"),
+    .min(1, "Product description is required")
+    .max(1000, "Product description cannot exceed 1000 characters"),
 
   price: z
     .number()
-    .int("Harga harus berupa bilangan bulat")
-    .min(0, "Harga tidak boleh negatif"),
+    .int("Price must be an integer")
+    .min(0, "Price cannot be negative"),
 
-  stock: z
-    .number()
-    .min(0, "Stok tidak boleh negatif")
-    .default(0),
+  stock: stockSchema.default(0),
 
-  minimum_order_quantity: z
-    .number()
-    .positive("Minimum pemesanan harus lebih dari 0")
-    .default(1),
+  minimum_order_quantity: minimumOrderQuantitySchema.default(1),
 
   image_url: z
     .string()
-    .url("URL gambar produk tidak valid")
+    .url("Enter a valid product image URL")
     .optional(),
 
   is_available: z
@@ -62,18 +68,14 @@ export const updateProductSchema = z.object({
   description: z
     .string()
     .trim()
-    .max(1000, "Deskripsi produk maksimal 1000 karakter")
+    .max(1000, "Product description cannot exceed 1000 characters")
     .optional(),
 
   price: createProductSchema.shape.price.optional(),
 
-  stock: z
-    .number()
-    .min(0, "Stok tidak boleh negatif")
-    .optional(),
+  stock: stockSchema.optional(),
 
-  minimum_order_quantity:
-    createProductSchema.shape.minimum_order_quantity.optional(),
+  minimum_order_quantity: minimumOrderQuantitySchema.optional(),
 
   image_url: createProductSchema.shape.image_url.optional(),
 
@@ -82,9 +84,7 @@ export const updateProductSchema = z.object({
 
 // Update product stock
 export const updateProductStockSchema = z.object({
-  stock: z
-    .number()
-    .min(0, "Stok tidak boleh negatif"),
+  stock: stockSchema,
 });
 
 // Types

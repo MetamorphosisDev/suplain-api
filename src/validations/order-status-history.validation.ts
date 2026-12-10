@@ -4,15 +4,15 @@ import { z } from "zod";
 // Order status
 const orderStatus = z.enum(
   ["pending", "confirmed", "rejected", "completed", "cancelled"],
-  "Status pesanan tidak valid"
+  "Invalid order status"
 );
 
 // Create order status history
 export const createOrderStatusHistorySchema = z.object({
   order_id: z
     .number()
-    .int("ID pesanan tidak valid")
-    .positive("ID pesanan tidak valid"),
+    .int("Invalid order ID")
+    .positive("Invalid order ID"),
 
   previous_status: orderStatus.nullable().optional(),
 
@@ -20,7 +20,7 @@ export const createOrderStatusHistorySchema = z.object({
 
   note: z
     .string()
-    .max(500, "Catatan maksimal 500 karakter")
+    .max(500, "Notes cannot exceed 500 characters")
     .optional(),
 });
 

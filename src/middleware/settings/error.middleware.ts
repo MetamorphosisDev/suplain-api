@@ -12,22 +12,34 @@ export const errorMiddleware = (
     return res.status(400).json({
       success: false,
       message:
-        "Body tidak valid. Kirim objek JSON, bukan string/number. Contoh: {\"status\": \"confirmed\"}.",
+        "Invalid request body. Send a JSON object, not a string or number. Example: {\"status\": \"confirmed\"}.",
       error: error.message ?? null,
     });
   }
 
-  // Body exceeds the 5 MB multer limit.
-  if (error.type === "entity.too.large") {
+  // Reject oversized request bodies and uploaded files consistently.
+  if (
+    error.type === "entity.too.large" ||
+    (error as Error & { code?: string }).code === "LIMIT_FILE_SIZE"
+  ) {
     return res.status(413).json({
       success: false,
-      message: "Ukuran body terlalu besar (maksimal 5 MB per file).",
+      message: "Uploaded files cannot exceed 5 MB.",
       error: null,
     });
   }
 
-  // Multer rejected the upload (e.g. disallowed file type).
-  if (error.message && error.message.includes("Format gambar harus")) {
+  const uploadCode = (error as Error & { code?: string }).code;
+  if (uploadCode === "LIMIT_FILE_COUNT" || uploadCode === "LIMIT_UNEXPECTED_FILE") {
+    return res.status(400).json({
+      success: false,
+      message: "The number of uploaded files is invalid.",
+      error: null,
+    });
+  }
+
+  // Multer rejected an unsupported image type.
+  if (error.message && error.message.startsWith("Image must be")) {
     return res.status(400).json({
       success: false,
       message: error.message,
@@ -40,6 +52,6 @@ export const errorMiddleware = (
 
   return res.status(500).json({
     success: false,
-    message: "Terjadi kesalahan pada server.",
+    message: "An unexpected server error occurred.",
   });
 };

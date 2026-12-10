@@ -22,7 +22,7 @@ export const createPayment = async (
     const validation = paymentOrderIdSchema.safeParse(req.params);
 
     if (!validation.success) {
-      return sendError(res, 400, "ID pesanan tidak valid.");
+      return sendError(res, 400, "Invalid order ID.");
     }
 
     const result = await createPaymentService(
@@ -30,19 +30,19 @@ export const createPayment = async (
       req.user!.id
     );
 
-    return sendSuccess(res, 201, "Pembayaran berhasil dibuat.", result);
+    return sendSuccess(res, 201, "Payment created successfully.", result);
   } catch (error) {
     const msg = error instanceof Error ? error.message : String(error);
-    if (msg.includes("tidak ditemukan")) {
+    if (msg.includes("not found")) {
       return sendError(res, 404, msg);
     }
     if (
-      msg.includes("belum dikonfirmasi") ||
-      msg.includes("sudah dibayar") ||
-      msg.includes("sudah diproses") ||
-      msg.includes("Nominal") ||
-      msg.includes("Pesanan sudah") ||
-      msg.includes("tidak dapat dibayar")
+      msg.includes("has not been confirmed") ||
+      msg.includes("already been paid") ||
+      msg.includes("already been processed") ||
+      msg.includes("amount") ||
+      msg.includes("order is already") ||
+      msg.includes("cannot be paid")
     ) {
       return sendError(res, 400, msg);
     }
@@ -60,7 +60,7 @@ export const getPaymentByOrder = async (
     const validation = paymentOrderIdSchema.safeParse(req.params);
 
     if (!validation.success) {
-      return sendError(res, 400, "ID pesanan tidak valid.");
+      return sendError(res, 400, "Invalid order ID.");
     }
 
     const result = await getPaymentByOrderService(
@@ -68,10 +68,10 @@ export const getPaymentByOrder = async (
       req.user!.id
     );
 
-    return sendSuccess(res, 200, "Data pembayaran berhasil diambil.", result);
+    return sendSuccess(res, 200, "Payment details retrieved successfully.", result);
   } catch (error) {
     const msg = error instanceof Error ? error.message : String(error);
-    if (msg.includes("tidak ditemukan")) {
+    if (msg.includes("not found")) {
       return sendError(res, 404, msg);
     }
     next(error);
@@ -88,19 +88,19 @@ export const checkPaymentStatus = async (
   try {
     const validation = paymentOrderIdSchema.safeParse(req.params);
     if (!validation.success) {
-      return sendError(res, 400, "ID pesanan tidak valid.");
+      return sendError(res, 400, "Invalid order ID.");
     }
     const result = await checkPaymentStatusService(
       validation.data.orderId,
       req.user!.id
     );
-    return sendSuccess(res, 200, "Status pembayaran berhasil diperiksa.", result);
+    return sendSuccess(res, 200, "Payment status checked successfully.", result);
   } catch (error) {
     const msg = error instanceof Error ? error.message : String(error);
-    if (msg.includes("tidak ditemukan")) {
+    if (msg.includes("not found")) {
       return sendError(res, 404, msg);
     }
-    if (msg.includes("tidak cocok") || msg.includes("tidak valid") || msg.includes("tidak sesuai")) {
+    if (msg.includes("does not match") || msg.includes("invalid") || msg.includes("does not match")) {
       return sendError(res, 502, msg);
     }
     next(error);
@@ -116,7 +116,7 @@ export const getPaymentsHistory = async (
   try {
     const result = await getPaymentsHistoryService(req.user!.id);
 
-    return sendSuccess(res, 200, "Riwayat pembayaran berhasil diambil.", result);
+    return sendSuccess(res, 200, "Payment history retrieved successfully.", result);
   } catch (error) {
     next(error);
   }
@@ -134,7 +134,7 @@ export const getPaymentMethods = async (
     return sendSuccess(
       res,
       200,
-      "Metode pembayaran tersedia berhasil diambil.",
+      "Available payment methods retrieved successfully.",
       methods
     );
   } catch (error) {
@@ -154,7 +154,7 @@ export const midtransNotification = async (
     return sendSuccess(
       res,
       200,
-      "Notifikasi pembayaran berhasil diproses.",
+      "Payment notification processed successfully.",
       result
     );
   } catch (error) {
@@ -162,9 +162,9 @@ export const midtransNotification = async (
     if (
       error instanceof Error &&
       (error.message.includes("Signature") ||
-        error.message.includes("Order ID Midtrans") ||
-        error.message.includes("Pembayaran tidak ditemukan") ||
-        error.message.includes("Mata uang"))
+        error.message.includes("Midtrans order ID") ||
+        error.message.includes("Payment not found") ||
+        error.message.includes("currency"))
     ) {
       return sendError(res, 400, error.message);
     }

@@ -17,7 +17,7 @@ export const createRefund = async (
   try {
     const paymentId = Number(req.params.paymentId);
     if (!Number.isFinite(paymentId)) {
-      return sendError(res, 400, "ID pembayaran tidak valid.");
+      return sendError(res, 400, "Invalid payment ID.");
     }
 
     const { amount, reason } = req.body as {
@@ -32,19 +32,19 @@ export const createRefund = async (
       reason
     );
 
-    return sendSuccess(res, 201, "Permintaan pengembalian dana dibuat.", result);
+    return sendSuccess(res, 201, "Refund request created successfully.", result);
   } catch (error) {
     const msg = error instanceof Error ? error.message : String(error);
-    if (msg.includes("tidak ditemukan")) {
+    if (msg.includes("not found")) {
       return sendError(res, 404, msg);
     }
     if (
-      msg.includes("tidak berhak") ||
-      msg.includes("Hanya pembayaran") ||
-      msg.includes("sudah dikembalikan") ||
-      msg.includes("masih diproses") ||
-      msg.includes("tidak valid") ||
-      msg.includes("melebihi")
+      msg.includes("not authorized") ||
+      msg.includes("Only paid transactions") ||
+      msg.includes("already been refunded") ||
+      msg.includes("still being processed") ||
+      msg.includes("invalid") ||
+      msg.includes("exceeds")
     ) {
       return sendError(res, 400, msg);
     }
@@ -52,7 +52,7 @@ export const createRefund = async (
   }
 };
 
-// Get refund for a payment (owner / supplier terkait)
+// Get refund for a payment (owner or related supplier)
 export const getRefundByPayment = async (
   req: Request,
   res: Response,
@@ -61,15 +61,15 @@ export const getRefundByPayment = async (
   try {
     const paymentId = Number(req.params.paymentId);
     if (!Number.isFinite(paymentId)) {
-      return sendError(res, 400, "ID pembayaran tidak valid.");
+      return sendError(res, 400, "Invalid payment ID.");
     }
 
     const result = await getRefundByPaymentService(paymentId, req.user!.id);
 
-    return sendSuccess(res, 200, "Data pengembalian dana berhasil diambil.", result);
+    return sendSuccess(res, 200, "Refund details retrieved successfully.", result);
   } catch (error) {
     const msg = error instanceof Error ? error.message : String(error);
-    if (msg.includes("tidak ditemukan")) {
+    if (msg.includes("not found")) {
       return sendError(res, 404, msg);
     }
     next(error);
@@ -85,7 +85,7 @@ export const getMyRefunds = async (
   try {
     const result = await getRefundsByBuyerService(req.user!.id);
 
-    return sendSuccess(res, 200, "Riwayat pengembalian dana berhasil diambil.", result);
+    return sendSuccess(res, 200, "Refund history retrieved successfully.", result);
   } catch (error) {
     next(error);
   }

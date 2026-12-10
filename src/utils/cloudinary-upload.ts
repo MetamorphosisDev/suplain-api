@@ -12,7 +12,7 @@ export const uploadImage = (
       (error, result) => {
         if (error) return reject(error);
 
-        if (!result) return reject(new Error("Upload gambar gagal."));
+        if (!result) return reject(new Error("Image upload failed."));
 
         resolve(result.secure_url);
       }

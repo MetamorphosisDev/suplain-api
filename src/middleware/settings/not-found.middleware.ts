@@ -7,6 +7,6 @@ export const notFoundMiddleware = (
 ) => {
   return res.status(404).json({
     success: false,
-    message: `Endpoint ${req.originalUrl} tidak ditemukan.`,
+    message: `Endpoint ${req.originalUrl} not found.`,
   });
 };

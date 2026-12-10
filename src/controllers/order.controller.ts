@@ -31,7 +31,7 @@ export const getOrders = async (
         ? await getOrdersByBuyerService(id)
         : await getOrdersBySupplierService(id);
 
-    return sendSuccess(res, 200, "Berhasil mengambil data pesanan.", orders);
+    return sendSuccess(res, 200, "Orders retrieved successfully.", orders);
   } catch (error) {
     next(error);
   }
@@ -47,7 +47,7 @@ export const getOrderById = async (
     const orderId = req.params.id;
 
     if (typeof orderId !== "string" || !/^\d+$/.test(orderId)) {
-      return sendError(res, 400, "ID pesanan tidak valid.");
+      return sendError(res, 400, "Invalid order ID.");
     }
 
     const { id, role } = req.user!;
@@ -55,10 +55,10 @@ export const getOrderById = async (
     const order = await getOrderByIdService(orderId, id, role);
 
     if (!order) {
-      return sendError(res, 404, "Pesanan tidak ditemukan.");
+      return sendError(res, 404, "Order not found.");
     }
 
-    return sendSuccess(res, 200, "Berhasil mengambil detail pesanan.", order);
+    return sendSuccess(res, 200, "Order details retrieved successfully.", order);
   } catch (error) {
     next(error);
   }
@@ -77,7 +77,7 @@ export const createOrder = async (
       return sendError(
         res,
         400,
-        validation.error.issues[0]?.message ?? "Data tidak valid."
+        validation.error.issues[0]?.message ?? "Invalid data."
       );
     }
 
@@ -88,13 +88,13 @@ export const createOrder = async (
     return sendSuccess(
       res,
       201,
-      "Pesanan berhasil dibuat.",
+      "Order created successfully.",
       order
     );
   } catch (error) {
     const msg = error instanceof Error ? error.message : String(error);
     const lowerMsg = msg.toLowerCase();
-    if (lowerMsg.includes("tidak ditemukan") || lowerMsg.includes("tidak tersedia") || lowerMsg.includes("di bawah minimum") || lowerMsg.includes("tidak dapat memesan") || lowerMsg.includes("tidak valid")) {
+    if (lowerMsg.includes("not found") || lowerMsg.includes("unavailable") || lowerMsg.includes("below the minimum") || lowerMsg.includes("cannot be ordered") || lowerMsg.includes("invalid")) {
       return sendError(res, 400, msg);
     }
     next(error);
@@ -111,7 +111,7 @@ export const updateOrderStatus = async (
     const orderId = req.params.id;
 
     if (typeof orderId !== "string" || !/^\d+$/.test(orderId)) {
-      return sendError(res, 400, "ID pesanan tidak valid.");
+      return sendError(res, 400, "Invalid order ID.");
     }
 
     // Body must be an object { status: string }; Express 5 strict mode sets req.body to undefined for JSON primitives.
@@ -119,14 +119,14 @@ export const updateOrderStatus = async (
       return sendError(
         res,
         400,
-        "Body harus berupa objek JSON dengan field 'status'. Contoh: {\"status\": \"confirmed\"}"
+        "Request body must be a JSON object containing the 'status' field. Example: {\"status\": \"confirmed\"}"
       );
     }
     if (req.body.status === undefined) {
       return sendError(
         res,
         400,
-        "Field 'status' wajib diisi dengan nilai: confirmed, rejected, atau completed."
+        "The 'status' field is required and must be one of: confirmed, rejected, or completed."
       );
     }
 
@@ -136,7 +136,7 @@ export const updateOrderStatus = async (
       return sendError(
         res,
         400,
-        validation.error.issues[0]?.message ?? "Status pesanan tidak valid."
+        validation.error.issues[0]?.message ?? "Invalid order status."
       );
     }
 
@@ -153,7 +153,7 @@ export const updateOrderStatus = async (
       return sendError(
         res,
         409,
-        "Status pesanan tidak dapat diubah ke status ini."
+        "The order status cannot be changed to this value."
       );
     }
 
@@ -161,11 +161,11 @@ export const updateOrderStatus = async (
       return sendError(
         res,
         404,
-        "Pesanan tidak ditemukan atau status tidak dapat diubah."
+        "Order not found or its status cannot be updated."
       );
     }
 
-    return sendSuccess(res, 200, "Status pesanan berhasil diperbarui.", order);
+    return sendSuccess(res, 200, "Order status updated successfully.", order);
   } catch (error) {
     next(error);
   }
@@ -181,7 +181,7 @@ export const updateOrderNotes = async (
     const orderId = req.params.id;
 
     if (typeof orderId !== "string" || !/^\d+$/.test(orderId)) {
-      return sendError(res, 400, "ID pesanan tidak valid.");
+      return sendError(res, 400, "Invalid order ID.");
     }
 
     const validation = updateOrderNotesSchema.safeParse(req.body);
@@ -190,7 +190,7 @@ export const updateOrderNotes = async (
       return sendError(
         res,
         400,
-        validation.error.issues[0]?.message ?? "Data tidak valid."
+        validation.error.issues[0]?.message ?? "Invalid data."
       );
     }
 
@@ -206,11 +206,11 @@ export const updateOrderNotes = async (
       return sendError(
         res,
         404,
-        "Pesanan tidak ditemukan atau catatan tidak dapat diubah."
+        "Order not found or its notes cannot be updated."
       );
     }
 
-    return sendSuccess(res, 200, "Catatan pesanan berhasil diperbarui.", order);
+    return sendSuccess(res, 200, "Order notes updated successfully.", order);
   } catch (error) {
     next(error);
   }
@@ -226,7 +226,7 @@ export const cancelOrder = async (
     const orderId = req.params.id;
 
     if (typeof orderId !== "string" || !/^\d+$/.test(orderId)) {
-      return sendError(res, 400, "ID pesanan tidak valid.");
+      return sendError(res, 400, "Invalid order ID.");
     }
 
     const { id } = req.user!;
@@ -237,11 +237,11 @@ export const cancelOrder = async (
       return sendError(
         res,
         404,
-        "Pesanan tidak ditemukan atau tidak dapat dibatalkan."
+        "Order not found or cannot be cancelled."
       );
     }
 
-    return sendSuccess(res, 200, "Pesanan berhasil dibatalkan.", order);
+    return sendSuccess(res, 200, "Order cancelled successfully.", order);
   } catch (error) {
     next(error);
   }

@@ -22,7 +22,7 @@ export const getStockMovements = async (
     return sendSuccess(
       res,
       200,
-      "Berhasil mengambil riwayat perubahan stok.",
+      "Stock movement history retrieved successfully.",
       movements
     );
   } catch (error) {
@@ -48,7 +48,7 @@ export const getStockMovementsByProduct = async (
     return sendSuccess(
       res,
       200,
-      "Berhasil mengambil riwayat stok produk.",
+      "Product stock history retrieved successfully.",
       movements
     );
   } catch (error) {

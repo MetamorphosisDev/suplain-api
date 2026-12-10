@@ -41,24 +41,24 @@ export const createPaymentService = async (
   );
 
   const data = order.rows[0];
-  if (!data) throw new Error("Pesanan tidak ditemukan.");
+  if (!data) throw new Error("Order not found.");
   if (data.status !== "confirmed") {
     // Only confirmed orders can be paid; give a specific message per status.
     const statusLabel: Record<string, string> = {
-      pending: "Pesanan masih pending, belum dikonfirmasi supplier.",
-      rejected: "Pesanan ditolak supplier, tidak dapat dibayar.",
-      completed: "Pesanan sudah selesai, tidak dapat dibayar.",
-      cancelled: "Pesanan dibatalkan, tidak dapat dibayar.",
+      pending: "The order is pending and has not been confirmed by the supplier.",
+      rejected: "The order was rejected by the supplier and cannot be paid.",
+      completed: "The order is already completed and cannot be paid.",
+      cancelled: "The order was cancelled and cannot be paid.",
     };
     throw new Error(
       statusLabel[data.status] ??
-        "Pesanan belum dikonfirmasi supplier dan tidak dapat dibayar."
+        "The order has not been confirmed by the supplier and cannot be paid."
     );
   }
 
   const amount = Number(data.total_price);
   if (!Number.isSafeInteger(amount) || amount <= 0) {
-    throw new Error("Nominal pembayaran tidak valid.");
+    throw new Error("Invalid payment amount.");
   }
 
   const existingResult = await pool.query(
@@ -68,14 +68,14 @@ export const createPaymentService = async (
   const existing = existingResult.rows[0];
 
   if (existing?.payment_status === "paid") {
-    throw new Error("Pesanan sudah dibayar.");
+    throw new Error("The order has already been paid.");
   }
 
   // Reuse a pending Snap checkout if Midtrans hasn't reported paid yet.
   if (existing?.payment_status === "pending") {
     const latestPayment = await checkPaymentStatusService(orderId, buyerId);
     if (latestPayment?.payment_status === "paid") {
-      throw new Error("Pesanan sudah dibayar.");
+      throw new Error("The order has already been paid.");
     }
     if (
       latestPayment?.payment_status === "pending" &&
@@ -118,7 +118,7 @@ export const createPaymentService = async (
   );
 
   if (!result.rows[0]) {
-    throw new Error("Pembayaran sudah diproses. Perbarui status pesanan.");
+    throw new Error("Payment has already been processed. Update the order status.");
   }
   return result.rows[0];
 };
@@ -141,7 +141,7 @@ export const getPaymentByOrderService = async (
   );
 
   if (!result.rows[0]) {
-    throw new Error("Pembayaran tidak ditemukan.");
+    throw new Error("Payment not found.");
   }
 
   return result.rows[0];
@@ -219,10 +219,10 @@ const applyVerifiedMidtransStatus = async (payload: MidtransStatusPayload) => {
   const nextStatus = mapMidtransStatus(payload);
 
   if (!midtransOrderId || !Number.isFinite(amount) || amount <= 0) {
-    throw new Error("Data transaksi Midtrans tidak valid.");
+    throw new Error("Invalid Midtrans transaction data.");
   }
   if (String(payload.currency ?? "") !== "IDR") {
-    throw new Error("Mata uang transaksi Midtrans tidak sesuai.");
+    throw new Error("Midtrans transaction currency does not match.");
   }
   if (!nextStatus) {
     return { updated: false, ignored: true, status: String(payload.transaction_status ?? "unknown") };
@@ -265,7 +265,7 @@ const applyVerifiedMidtransStatus = async (payload: MidtransStatusPayload) => {
 
   const updated = result.rows[0];
   if (!updated) {
-    throw new Error("Pembayaran tidak ditemukan atau nominal transaksi tidak cocok.");
+    throw new Error("Payment not found or transaction amount does not match.");
   }
 
   if (updated.payment_status === "paid" && updated.previous_status !== "paid") {
@@ -278,14 +278,14 @@ const applyVerifiedMidtransStatus = async (payload: MidtransStatusPayload) => {
       if (order) {
         await createNotificationService(
           String(order.buyer_id),
-          "Pembayaran Berhasil",
-          `Pembayaran pesanan ${order.order_number} telah dikonfirmasi.`,
+          "Payment Successful",
+          `Payment for order ${order.order_number} has been confirmed.`,
           "payment_paid",
           Number(order.id)
         );
       }
     } catch (error) {
-      console.error("Gagal mengirim notifikasi pembayaran:", error);
+      console.error("Failed to send payment notification:", error);
     }
   }
 
@@ -305,20 +305,20 @@ export const checkPaymentStatusService = async (orderId: number, userId: string)
     [orderId, userId]
   );
   const payment = paymentResult.rows[0];
-  if (!payment) throw new Error("Pembayaran tidak ditemukan.");
+  if (!payment) throw new Error("Payment not found.");
   if (payment.payment_status === "paid") return payment;
 
   try {
     const status = await midtransTransaction.status(String(payment.midtrans_order_id));
     if (String(status.order_id ?? "") !== String(payment.midtrans_order_id)) {
-      throw new Error("Order ID dari Midtrans tidak cocok.");
+      throw new Error("Midtrans order ID does not match.");
     }
     if (String(status.currency ?? "") !== "IDR") {
-      throw new Error("Mata uang transaksi Midtrans tidak sesuai.");
+      throw new Error("Midtrans transaction currency does not match.");
     }
     const midtransAmount = Number(status.gross_amount ?? NaN);
     if (!Number.isFinite(midtransAmount) || midtransAmount !== Number(payment.amount)) {
-      throw new Error("Nominal transaksi Midtrans tidak cocok.");
+      throw new Error("Midtrans transaction amount does not match.");
     }
     await applyVerifiedMidtransStatus(status as MidtransStatusPayload);
   } catch (error) {
@@ -340,7 +340,7 @@ export const handlePaymentNotificationService = async (
 ) => {
   const orderId = notification.order_id;
   if (typeof orderId !== "string") {
-    throw new Error("Order ID Midtrans tidak valid.");
+    throw new Error("Invalid Midtrans order ID.");
   }
 
   const isValidSignature = verifyMidtransSignature({
@@ -349,7 +349,7 @@ export const handlePaymentNotificationService = async (
     gross_amount: String(notification.gross_amount ?? "0"),
     signature_key: String(notification.signature_key ?? ""),
   });
-  if (!isValidSignature) throw new Error("Signature Midtrans tidak valid.");
+  if (!isValidSignature) throw new Error("Invalid Midtrans signature.");
 
   return applyVerifiedMidtransStatus(notification as MidtransStatusPayload);
 };

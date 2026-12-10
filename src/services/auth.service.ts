@@ -12,7 +12,7 @@ export async function registerUser(data: RegisterInput) {
   );
 
   if (check.rows.length > 0) {
-    throw new Error("Email sudah digunakan");
+    throw new Error("Email address is already in use.");
   }
 
   const passwordHash = await hashPassword(password);
@@ -44,14 +44,14 @@ export async function loginUser(data: LoginInput) {
 
   const user = result.rows[0];
 
-  if (!user || !user.is_active) {
-    throw new Error("Email atau password salah");
+  if (!user) {
+    throw new Error("Invalid email address or password.");
   }
 
   const valid = await comparePassword(password, user.password_hash);
 
   if (!valid) {
-    throw new Error("Email atau password salah");
+    throw new Error("Invalid email address or password.");
   }
 
   const token = generateAccessToken({

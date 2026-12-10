@@ -55,19 +55,19 @@ export const createRefundService = async (
 
     if (!payment) {
       await client.query("ROLLBACK");
-      throw new Error("Pembayaran tidak ditemukan.");
+      throw new Error("Payment not found.");
     }
 
     // Only the buyer may refund their own payment.
     if (String(payment.buyer_id) !== buyerId) {
       await client.query("ROLLBACK");
-      throw new Error("Anda tidak berhak meminta pengembalian pembayaran ini.");
+      throw new Error("You are not authorized to request a refund for this payment.");
     }
 
     // Refund only successful payments.
     if (payment.payment_status !== "paid") {
       await client.query("ROLLBACK");
-      throw new Error("Hanya pembayaran yang lunas yang dapat dikembalikan dana.");
+      throw new Error("Only paid transactions can be refunded.");
     }
 
     // No duplicate refund requests.
@@ -87,9 +87,9 @@ export const createRefundService = async (
       const existing = existingRefundResult.rows[0];
       await client.query("ROLLBACK");
       if (existing.refund_status === "success") {
-        throw new Error("Pembayaran ini sudah dikembalikan dana sebelumnya.");
+        throw new Error("This payment has already been refunded.");
       }
-      throw new Error("Permintaan pengembalian dana masih diproses.");
+      throw new Error("The refund request is still being processed.");
     }
 
     // Determine refund amount (default = full paid amount).
@@ -98,13 +98,13 @@ export const createRefundService = async (
 
     if (!Number.isFinite(refundAmount) || refundAmount <= 0) {
       await client.query("ROLLBACK");
-      throw new Error("Nominal pengembalian dana tidak valid.");
+      throw new Error("Invalid refund amount.");
     }
 
     if (refundAmount > paidAmount) {
       await client.query("ROLLBACK");
       throw new Error(
-        "Nominal pengembalian dana melebihi jumlah pembayaran."
+        "The refund amount exceeds the payment amount."
       );
     }
 
@@ -197,7 +197,7 @@ export const getRefundByPaymentService = async (
   );
 
   if (!result.rows[0]) {
-    throw new Error("Data pengembalian dana tidak ditemukan.");
+    throw new Error("Refund record not found.");
   }
 
   return result.rows[0];
