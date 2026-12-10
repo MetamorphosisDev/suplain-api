@@ -1,13 +1,6 @@
 
 import { z } from "zod";
 
-const optionalText = (max: number, label: string) =>
-  z
-    .string()
-    .trim()
-    .max(max, `${label} cannot exceed ${max} characters.`)
-    .optional();
-
 const nullableText = (max: number, label: string) =>
   z
     .string()
@@ -36,6 +29,10 @@ const timeField = z
     "Use 24-hour time in HH:mm format.",
   );
 
+const cityField = z.literal("Depok").default("Depok");
+
+const provinceField = z.literal("Jawa Barat").default("Jawa Barat");
+
 export const createBusinessProfileSchema = z.object({
   business_name: z
     .string()
@@ -55,7 +52,9 @@ export const createBusinessProfileSchema = z.object({
     .min(1, "Business category is required.")
     .max(100, "Business category cannot exceed 100 characters."),
 
-  established_date: z.string().date("Enter a valid establishment date."),
+  established_date: z
+    .string()
+    .date("Enter a valid establishment date."),
 
   business_email: z
     .string()
@@ -99,19 +98,9 @@ export const createBusinessProfileSchema = z.object({
     .min(1, "District is required.")
     .max(100, "District cannot exceed 100 characters."),
 
-  city: z
-    .string()
-    .trim()
-    .min(1, "City is required.")
-    .max(100, "City cannot exceed 100 characters.")
-    .default("Depok"),
+  city: cityField,
 
-  province: z
-    .string()
-    .trim()
-    .min(1, "Province is required.")
-    .max(100, "Province cannot exceed 100 characters.")
-    .default("Jawa Barat"),
+  province: provinceField,
 
   postal_code: nullableText(10, "Postal code"),
 
@@ -177,19 +166,9 @@ export const updateBusinessProfileSchema = z.object({
 
   district: nullableText(100, "District"),
 
-  city: z
-    .string()
-    .trim()
-    .min(1, "City is required.")
-    .max(100, "City cannot exceed 100 characters.")
-    .optional(),
+  city: z.literal("Depok").optional(),
 
-  province: z
-    .string()
-    .trim()
-    .min(1, "Province is required.")
-    .max(100, "Province cannot exceed 100 characters.")
-    .optional(),
+  province: z.literal("Jawa Barat").optional(),
 
   postal_code: nullableText(10, "Postal code"),
 
