@@ -4,6 +4,7 @@ import {
   createPayment,
   getPaymentByOrder,
   getPaymentsHistory,
+  getSupplierEarnings,
   getPaymentMethods,
   checkPaymentStatus,
 } from "../controllers/payment.controller.js";
@@ -16,6 +17,14 @@ const router = Router();
 // Static routes must be registered before dynamic routes such as /:orderId.
 // Otherwise GET /methods is interpreted as GET /:orderId with orderId="methods".
 router.get("/methods", getPaymentMethods);
+
+// Supplier earnings must be registered before the dynamic /:orderId route.
+router.get(
+  "/supplier/earnings",
+  authMiddleware,
+  authorize("supplier"),
+  getSupplierEarnings
+);
 
 // Payment history (owner)
 router.get(

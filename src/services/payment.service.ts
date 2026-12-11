@@ -147,6 +147,42 @@ export const getPaymentByOrderService = async (
   return result.rows[0];
 };
 
+// Supplier earnings: only verified payments whose status is paid are included.
+export const getSupplierEarningsService = async (supplierId: string) => {
+  const result = await pool.query(
+    `
+    SELECT
+      p.id AS payment_id,
+      p.order_id,
+      p.amount,
+      p.payment_method,
+      p.payment_status,
+      p.transaction_id,
+      p.midtrans_order_id,
+      p.updated_at AS paid_at,
+      o.order_number,
+      COALESCE(bp.business_name, u.name, 'Business Owner') AS buyer_name
+    FROM payments p
+    JOIN orders o ON o.id = p.order_id
+    LEFT JOIN LATERAL (
+      SELECT business_name
+      FROM business_profiles
+      WHERE user_id = o.buyer_id
+        AND is_active = TRUE
+      ORDER BY created_at DESC
+      LIMIT 1
+    ) bp ON TRUE
+    LEFT JOIN users u ON u.id = o.buyer_id
+    WHERE o.supplier_id = $1
+      AND p.payment_status = 'paid'
+    ORDER BY p.updated_at DESC, p.id DESC
+    `,
+    [supplierId]
+  );
+
+  return result.rows;
+};
+
 // Payment history (owner)
 
 export const getPaymentsHistoryService = async (buyerId: string) => {
@@ -247,7 +283,10 @@ const applyVerifiedMidtransStatus = async (payload: MidtransStatusPayload) => {
         END,
         transaction_id = COALESCE($4, p.transaction_id),
         payment_method = COALESCE($5, p.payment_method),
-        updated_at = NOW()
+        updated_at = CASE
+          WHEN current_payment.payment_status = 'paid' THEN p.updated_at
+          ELSE NOW()
+        END
       FROM current_payment
       WHERE p.id = current_payment.id
       RETURNING p.*, current_payment.payment_status AS previous_status

@@ -5,6 +5,7 @@ import {
   getPaymentByOrderService,
   handlePaymentNotificationService,
   getPaymentsHistoryService,
+  getSupplierEarningsService,
   getPaymentMethodsService,
   checkPaymentStatusService,
 } from "../services/payment.service.js";
@@ -103,6 +104,25 @@ export const checkPaymentStatus = async (
     if (msg.includes("does not match") || msg.includes("invalid") || msg.includes("does not match")) {
       return sendError(res, 502, msg);
     }
+    next(error);
+  }
+};
+
+// Supplier earnings (paid transactions only).
+export const getSupplierEarnings = async (
+  req: Request,
+  res: Response,
+  next: NextFunction
+) => {
+  try {
+    const result = await getSupplierEarningsService(req.user!.id);
+    return sendSuccess(
+      res,
+      200,
+      "Supplier earnings retrieved successfully.",
+      result
+    );
+  } catch (error) {
     next(error);
   }
 };
